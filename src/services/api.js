@@ -158,16 +158,16 @@ export const VaultwardenApi = {
     ).data
   },
 
-  async sync() { return (await axios.get(base('/api/sync'))).data },
+  async sync(options = {}) { return (await axios.get(base('/api/sync'), options)).data },
   async getCiphers() { return (await axios.get(base('/api/ciphers'))).data },
   async getCipher(id) {
     return (
       await axios.get(base(`/api/ciphers/${id}`))
     ).data
   },
-  async createCipher(data) {
+  async createCipher(data, options = {}) {
     return (
-      await axios.post(base('/api/ciphers'), data)
+      await axios.post(base('/api/ciphers'), data, options)
     ).data
   },
 

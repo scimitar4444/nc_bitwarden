@@ -2,6 +2,31 @@
 
 All notable changes to Warden are documented in this file.
 
+## 2.8.0 - Unreleased
+
+### Added
+
+- Import Chrome CSV password exports directly in Warden into the personal vault
+- Browser-only UTF-8 CSV processing with BOM, quoted commas, escaped quotes and
+  multiline fields; bounded to 5 MiB, 5,000 records and 100,000 characters per field
+- Password-free preview, per-record status and an explicit result summary
+- Duplicate detection within the CSV and against a freshly synchronized personal
+  vault; changed-password and trashed logins are skipped for manual review
+- Reuse existing vault cryptography and authenticated cipher creation; no raw
+  CSV, plaintext credentials, organization assignment or collection sharing
+- Guard against repeated clicks and concurrent imports, stop-after-current-entry
+  cancellation, session expiry and ambiguous network responses
+- Persist only a non-secret interrupted-write marker. An unacknowledged write is
+  never automatically retried, including after a reload; explicit user review
+  and a successful vault sync are required before another preview
+
+### Validation status
+
+- Synthetic parser, encryption, duplicate, account-binding and partial-failure
+  regression coverage; no real user credentials in test data
+- Not deployed or released. Authenticated production pilot and real Chrome
+  extension synchronization/autofill acceptance remain required
+
 ## 2.7.2 - 2026-10-25
 
 Warden 2.7.2 restores item saving with Vaultwarden 1.37.4.

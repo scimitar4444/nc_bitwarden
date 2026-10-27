@@ -55,6 +55,13 @@
           </button>
         </div>
 
+        <NcButton
+          :disabled="loading || sessionExpired || manualRefreshBlocked"
+          @click="showChromeImport = true"
+        >
+          {{ t('nc_bitwarden', 'Import') }}
+        </NcButton>
+
         <button
           type="button"
           class="bw-interface-mode__refresh"
@@ -346,6 +353,15 @@
       @close="showPasswordGenerator = false"
     />
 
+    <ChromeImportDialog
+      v-if="showChromeImport && isLoggedIn"
+      :user-key="userKey"
+      :account-id="vaultProfile.Id"
+      :account-email="sessionAccountEmail"
+      @close="showChromeImport = false"
+      @imported="loadVault"
+    />
+
     <WardenSettingsDialog
       v-if="showWardenSettings"
       :preferences="userPreferences"
@@ -444,6 +460,7 @@ import CollectionDialog from './components/CollectionDialog.vue'
 import PasswordGeneratorDialog from './components/PasswordGeneratorDialog.vue'
 import WardenSettingsDialog from './components/WardenSettingsDialog.vue'
 import BulkActionDialog from './components/BulkActionDialog.vue'
+import ChromeImportDialog from './components/ChromeImportDialog.vue'
 import { VaultwardenApi } from './services/api.js'
 import {
   DEFAULT_USER_PREFERENCES,
@@ -522,6 +539,7 @@ const showCollectionDialog = ref(false)
 const editCollection = ref(null)
 const showPasswordGenerator = ref(false)
 const showWardenSettings = ref(false)
+const showChromeImport = ref(false)
 const bulkActionMode = ref('')
 const bulkActionItems = ref([])
 const selectionRevision = ref(0)
@@ -564,6 +582,7 @@ const dropTransferActive = computed(() => (
 
 const manualRefreshBlocked = computed(() => (
   showForm.value
+  || showChromeImport.value
   || inlineNoteSaveItem.value !== null
   || dropTransferActive.value
   || favoritePendingIds.value.size > 0
@@ -968,6 +987,7 @@ async function onPreferencesSaved(preferences) {
 
 function onMasterPasswordChanged() {
   showWardenSettings.value = false
+  showChromeImport.value = false
   logout()
 }
 
@@ -1229,6 +1249,7 @@ function resetVaultState() {
   editCollection.value = null
   showPasswordGenerator.value = false
   showWardenSettings.value = false
+  showChromeImport.value = false
   favoritePendingIds.value = new Set()
 
   dropTransferQueue.value = []

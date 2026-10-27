@@ -2,6 +2,9 @@
 
 > Native Bitwarden and Vaultwarden integration for Nextcloud
 
+> Development branch: **2.8.0 (unreleased)** adds direct Chrome CSV import.
+> The latest published installation package remains 2.7.2 until release approval.
+
 ![Version](https://img.shields.io/badge/Version-2.7.2-blue)
 ![Nextcloud](https://img.shields.io/badge/Nextcloud-31--35-0082C9?logo=nextcloud&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.1+-777BB4?logo=php&logoColor=white)
@@ -21,7 +24,40 @@ decrypted vault contents are not sent to Nextcloud.
 
 Warden is an independent integration and is not an official Bitwarden client.
 
-## What's new in 2.7.2
+## Direct Chrome CSV import (2.8.0 development)
+
+In an unlocked Warden vault, select **Import** in the top toolbar, choose the
+original Chrome CSV file, review the password-free preview and select
+**Import into personal vault**. In German: **Warden → Import → CSV-Datei auswählen →
+Importvorschau prüfen → In persönlichen Tresor importieren**.
+
+The CSV is parsed locally and is never uploaded. Warden sends only encrypted
+login entries through its existing authenticated provider API. The first
+version imports into the personal vault without assigning folders,
+organizations or collections. Existing entries are never overwritten.
+
+Exact website/username/password duplicates are skipped even if their titles or
+notes differ. Logins with a different password, or a matching login in the
+trash, require manual review. Warden synchronizes the personal vault both for
+the preview and immediately before writing. Cancellation waits for the current
+entry. Partial failures are reported individually. An uncertain response stops
+the batch and leaves a non-secret browser marker; check the vault and explicitly
+acknowledge the interrupted import before attempting another preview. Do not
+blindly repeat a file after a timeout.
+
+Only Chrome UTF-8 CSV exports (optional BOM, `name,url,username,password` and
+optional `note`/`notes`) are supported. File limit: 5 MiB, 5,000 records and
+100,000 characters per field. Empty-password rows and unsupported URLs are
+reported instead of silently imported. Passkeys and attachments are not migrated.
+Keep exported CSV files on the personal U: drive only as long as needed, never
+send them by email, and delete unencrypted copies after validating the result.
+
+Warden reloads saved entries. Synchronize the same account in the Bitwarden
+extension to see them there. A real authenticated pilot and Chrome extension
+sync/autofill test are still required before production deployment; local
+synthetic tests do not establish that acceptance.
+
+## What's new in the published 2.7.2 release
 
 Warden 2.7.2 restores item saving with Vaultwarden 1.37.4 by including the
 required `encryptedFor` account identifier in full cipher requests.

@@ -1,0 +1,7 @@
+name,url,username,password,note
+Demo-Portal,https://portal.example.test,alex.test,not-a-real-password-1,Nur synthetische Testdaten
+Demo-Wissen,https://wissen.example.test,alex.test,not-a-real-password-2,Keine produktiven Zugangsdaten
+Portal doppelt,https://portal.example.test,alex.test,not-a-real-password-1,
+Bereits vorhanden,https://vorhanden.example.test,alex.test,not-a-real-password-3,
+Anderes Passwort,https://konflikt.example.test,alex.test,not-a-real-password-new,
+Ohne Passwort,https://leer.example.test,alex.test,,
