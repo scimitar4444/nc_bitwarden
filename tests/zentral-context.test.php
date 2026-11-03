@@ -9,6 +9,16 @@ namespace OCP {
 	}
 	interface IRequest {
 	}
+	final class Util {
+		public static array $scripts = [];
+		public static array $styles = [];
+		public static function addScript(string $app, string $entry): void {
+			self::$scripts[] = $entry;
+		}
+		public static function addStyle(string $app, string $entry): void {
+			self::$styles[] = $entry;
+		}
+	}
 }
 
 namespace OCP\AppFramework {
@@ -22,6 +32,10 @@ namespace OCP\AppFramework {
 }
 
 namespace OCP\AppFramework\Http {
+	class TemplateResponse {
+		public function __construct(string $app, string $template) {
+		}
+	}
 	class JSONResponse {
 		public array $headers = [];
 		public function __construct(
@@ -71,10 +85,17 @@ namespace OCA\NcBitwarden\Service {
 namespace {
 	require __DIR__ . '/../lib/Service/ZentralUnlockContextService.php';
 	require __DIR__ . '/../lib/Controller/ZentralUnlockController.php';
+	require __DIR__ . '/../lib/AppInfo/AppConstants.php';
+	require __DIR__ . '/../lib/Controller/PageController.php';
 	final class Config implements \OCP\IConfig {
 		public string $flag = 'yes';
+		public string $users = '["nc-staff","nc-other"]';
 		public function getAppValue(string $app, string $key, string $default): string {
-			return $this->flag;
+			return match ($key) {
+				'zentral_unlock_prototype_enabled' => $this->flag,
+				'zentral_unlock_prototype_users' => $this->users,
+				default => $default,
+			};
 		}
 	}
 	final class Session implements \OCP\ISession {
@@ -90,10 +111,14 @@ namespace {
 	final class Request implements \OCP\IRequest {
 		public function __construct(
 			public mixed $challenge,
+			public string $userAgent = '',
 		) {
 		}
 		public function getParam(string $key): mixed {
 			return $this->challenge;
+		}
+		public function getHeader(string $key): string {
+			return $key === 'User-Agent' ? $this->userAgent : '';
 		}
 	}
 	function check(bool $condition, string $label): void {
@@ -140,6 +165,34 @@ namespace {
 		rejects(fn () => $s->getContext('nc-staff', $nonce), 'FEATURE_DISABLED', 403);
 		check($p->calls === 0, 'No side effect');
 	});
+	foreach (['[]', '', 'null', '{}', '{"0":"nc-staff"}', '["nc-staff",true]', '["nc-staff",""]', '["NC-STAFF"]', '["*"]', '["nc-different"]'] as $users) {
+		runCase('pilot scope fails closed', function () use ($nonce, $users) {
+			[$s,$c,,, $p] = fixture();
+			$c->users = $users;
+			rejects(fn () => $s->getContext('nc-staff', $nonce), 'FEATURE_DISABLED', 403);
+			check($p->calls === 0, 'No provider call outside explicit pilot');
+		});
+	}
+	$pilotAgent = 'Mozilla/5.0 MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/personal';
+	foreach ([
+		['nc-staff', 'yes', $pilotAgent, true],
+		['nc-staff', 'no', $pilotAgent, false],
+		['nc-unlisted', 'yes', $pilotAgent, false],
+		[null, 'yes', $pilotAgent, false],
+		['nc-staff', 'yes', 'Mozilla/5.0 Chrome/130.0', false],
+		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3 MissionLebenMode/personal', false],
+		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/shared', false],
+	] as [$user,$flag,$agent,$pilot]) {
+		runCase('pilot assets preserve normal web and old app entry', function () use ($nonce, $user, $flag, $agent, $pilot) {
+			$c = new Config();
+			$c->flag = $flag;
+			\OCP\Util::$scripts = \OCP\Util::$styles = [];
+			$controller = new \OCA\NcBitwarden\Controller\PageController(new Request($nonce, $agent), $c, $user);
+			$controller->index();
+			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-0fc871ee03a0' : 'nc_bitwarden-main';
+			check(\OCP\Util::$scripts === [$expected] && \OCP\Util::$styles === [$expected], 'Wrong entry selection');
+		});
+	}
 	foreach ([null, [], '', str_repeat('A', 42), str_repeat('A', 44), str_repeat('A', 42) . 'B', $nonce . '='] as $bad) {
 		runCase('nonce malformed or noncanonical', function () use ($bad) {
 			[$s] = fixture();
@@ -213,7 +266,7 @@ namespace {
 		}
 	});
 	foreach (['http://vault.example.test','https://user@vault.example.test','https://vault.example.test/?x=y','https://vault.example.test/#x','https://vault.example.test/../other'] as $url) {
-		runCase('unsafe provider rejected', fn () => rejects(fn () => \OCA\NcBitwarden\Service\ZentralUnlockContextService::canonicalProvider($url),'ACCOUNT_MISMATCH',403));
+		runCase('unsafe provider rejected', fn () => rejects(fn () => \OCA\NcBitwarden\Service\ZentralUnlockContextService::canonicalProvider($url), 'ACCOUNT_MISMATCH', 403));
 	}
 	echo "Zentral context: {$passed} security cases passed.\n";
 }

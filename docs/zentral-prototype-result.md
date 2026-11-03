@@ -1,6 +1,6 @@
 # Warden: lokaler Zentral-Prototyp
 
-Stand: 03.11.2026. Basis `132c63a`, Arbeitsbranch
+Stand der abgeschlossenen lokalen Entwicklungsphase: 03.11.2026. Basis `132c63a`, Arbeitsbranch
 `agent/zentral-vault-unlock-prototype`. Version bleibt der unveröffentlichte
 2.8.0-Entwicklungsstand. Keine neue Releasefreigabe, kein Push/Release,
 keine produktive Warden-Installation oder Konfiguration vorgenommen.
@@ -79,3 +79,29 @@ organisatorische OIDC-Mailzuordnung voraus; danach gelten alle stabilen Bindunge
 
 Rückweg vor einem späteren Pilot: Schalter aus, reguläres Paket wiederverwenden.
 Keine Datenbankmigration und keine Änderung bestehender PRF-Konfiguration.
+
+## Anschließend beauftragter Pilot im bestehenden Warden
+
+Der Nutzer hat anschließend das Einspielen in den bestehenden Warden und die
+Installation des signierten Test-APK per ADB beauftragt. Dafür wird der Kandidat
+eng begrenzt vorbereitet; die tatsächliche Deployment-Abnahme wird separat unter
+`outputs/warden-zentral-pilot-20261103` im übergeordneten Arbeitsbereich erfasst.
+
+- Backend zusätzlich nur für exakte Nextcloud-UIDs aus der JSON-Liste
+  `zentral_unlock_prototype_users`; fehlende, ungültige oder leere Liste sperrt.
+  Der konkrete Pilot enthält ausschließlich die serverseitig ermittelte UID
+  des Kontos hinter `c.thiele`.
+- Der kanonische Seitenpfad bleibt `/apps/nc_bitwarden/`. Nur erlaubte Benutzer
+  mit dem persönlichen `MissionLebenPortal/<version>-warden-prototype`-User-Agent
+  erhalten den eigenen Einstieg `nc_bitwarden-zentral-pilot-0fc871ee03a0`.
+  Der User-Agent wählt ausschließlich Assets, er gewährt keine Berechtigung.
+- Originale Web-/Alt-App-Einstiege und vorhandene Chunks werden bytegleich
+  erhalten. Die neue Asset-URL vermeidet den Cache alter 2.8.0-Einstiege.
+- Weitere 17 Regressionen prüfen Benutzerfreigabe und Asset-Auswahl; insgesamt
+  50 Backend-/Asset-Scope-Fälle sowie die bisherigen Tests erfolgreich.
+- Keine Authentik-Gruppen-, Rollen-, Vaultwarden-Kern- oder PRF-Konfigurations-
+  änderung. Keine Veröffentlichung und kein OTA. Die gemeinsame Prüfung am
+  echten Handy folgt erst nach nachgewiesener Serverbereitstellung.
+- Vor einem normalen Paketupdate Pilotflag deaktivieren bzw. den getrennten
+  Pilot samt Assets bewusst übernehmen. Die normalen Releasepakete enthalten
+  den gesondert bereitgestellten Pilot-Einstieg nicht.

@@ -1,6 +1,8 @@
 # Zentral vault unlock prototype — frozen protocol 1
 
-Local-only, 2026-11-03. Basis132c63a. No deployment, OTA or production activation.
+Initial local development, 2026-11-03. Basis132c63a. At that stage no deployment,
+OTA or production activation. A later explicitly authorized, single-user pilot
+is documented separately in zentral-prototype-result.md and deployment evidence.
 Existing WebAuthn-PRF configuration remains separate. **FINAL: native authenticated
 GET using CookieManager; NO prepare, mint, ticket or redeem endpoint.** Earlier
 crossed ticket proposals are superseded. Both tasks acknowledged this final GET.
@@ -8,7 +10,9 @@ crossed ticket proposals are superseded. Both tasks acknowledged this final GET.
 ## Guards
 
 Warden build flag VITE_WARDEN_ZENTRAL_UNLOCK_PROTOTYPE=true; Nextcloud appconfig
-nc_bitwarden/zentral_unlock_prototype_enabled=yes. Both disabled by default.
+nc_bitwarden/zentral_unlock_prototype_enabled=yes and an explicit JSON array
+nc_bitwarden/zentral_unlock_prototype_users containing the exact authenticated
+Nextcloud UID. Missing/malformed/empty scope denies. Disabled by default.
 Android flag ML_WARDEN_UNLOCK_PROTOTYPE also disabled by default.
 Android uses AndroidX addWebMessageListener, exact allowed HTTPS origin and exact
 Warden entry path, main frame only, personal mode and a cryptographically unlocked

@@ -23,6 +23,12 @@ final class ZentralUnlockContextService {
 		) !== 'yes') {
 			throw new \RuntimeException('FEATURE_DISABLED', 403);
 		}
+		if ($userId === '') {
+			throw new \RuntimeException('SESSION_LOCKED', 401);
+		}
+		if (!self::isUserEnabled($this->config, $userId)) {
+			throw new \RuntimeException('FEATURE_DISABLED', 403);
+		}
 		if (!is_string($challenge)
 			|| !preg_match('/^[A-Za-z0-9_-]{43}$/D', $challenge)
 			|| rtrim(strtr(base64_encode((string)base64_decode(
@@ -30,10 +36,6 @@ final class ZentralUnlockContextService {
 			)), '+/', '-_'), '=') !== $challenge) {
 			throw new \RuntimeException('INVALID_REQUEST', 400);
 		}
-		if ($userId === '') {
-			throw new \RuntimeException('SESSION_LOCKED', 401);
-		}
-
 		$this->settings->assertProviderAccessAllowed($userId);
 		$settings = $this->settings->getSettings($userId);
 		if (($settings['sso_enabled'] ?? false) !== true
@@ -85,6 +87,27 @@ final class ZentralUnlockContextService {
 			'providerUrl' => $provider,
 			'keyRevision' => hash('sha256', $key),
 		];
+	}
+
+	/** Explicit pilot scope; missing or malformed configuration always denies. */
+	public static function isUserEnabled(IConfig $config, string $userId): bool {
+		if ($userId === '' || $config->getAppValue(
+			'nc_bitwarden', 'zentral_unlock_prototype_enabled', 'no',
+		) !== 'yes') {
+			return false;
+		}
+		$users = json_decode($config->getAppValue(
+			'nc_bitwarden', 'zentral_unlock_prototype_users', '[]',
+		), false, 8);
+		if (!is_array($users) || !array_is_list($users)) {
+			return false;
+		}
+		foreach ($users as $candidate) {
+			if (!is_string($candidate) || $candidate === '') {
+				return false;
+			}
+		}
+		return in_array($userId, $users, true);
 	}
 
 	private function assertSsoSession(string $fingerprint, string $userId): string {
