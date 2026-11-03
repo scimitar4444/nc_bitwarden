@@ -5,12 +5,22 @@
       <p>{{ t('nc_bitwarden', 'Restoring vault session…') }}</p>
     </div>
 
+    <NcNoteCard v-else-if="nativeVaultLocked" type="info">
+      {{ t('nc_bitwarden', 'The vault is locked. Open Zentral to continue.') }}
+    </NcNoteCard>
+
     <LoginForm
       v-else-if="!isLoggedIn"
       @logged-in="onLoggedIn"
     />
 
     <div v-else class="bw-unlocked">
+      <ZentralDeviceLink
+        v-if="zentralClient?.available && !sessionExpired"
+        :user-key="userKey"
+        :master-password-verified="masterPasswordForPhone"
+        @linked="clearSessionKey"
+      />
       <div class="bw-interface-mode">
         <span class="bw-interface-mode__label">
           {{ t('nc_bitwarden', 'View') }}
@@ -475,6 +485,12 @@ import {
   restoreSessionKey,
   saveSessionKey,
 } from './services/sessionKeyStore.js'
+import ZentralDeviceLink from './components/ZentralDeviceLink.vue'
+import {
+  eraseZentralKey,
+  getZentralUnlockClient,
+  ZENTRAL_LOCK_EVENT,
+} from './services/zentralUnlock.js'
 import {
   mapSettledWithConcurrency,
 } from './utils/concurrency.js'
@@ -500,6 +516,10 @@ const sessionExpired = ref(false)
 const showSessionRenewal = ref(false)
 const vaultRevision = ref(0)
 const userKey = ref(null)
+const zentralClient = getZentralUnlockClient()
+const nativeKeyInMemory = ref(false)
+const nativeVaultLocked = ref(false)
+const masterPasswordForPhone = ref(false)
 const items = ref([])
 const folders = ref([])
 const collections = ref([])
@@ -994,29 +1014,45 @@ function onMasterPasswordChanged() {
 async function onLoggedIn({
   masterKey,
   keepUnlocked = true,
+  unlockMethod = '',
+  initialSync = null,
 }) {
+  const nativeFlow = zentralClient?.available === true
+  if (nativeFlow && (nativeVaultLocked.value || document.visibilityState === 'hidden')) {
+    eraseZentralKey(masterKey)
+    return
+  }
+  const generation = zentralClient?.generation
   await loadOrganizationNoticeSettings()
 
+  if (nativeFlow && generation !== zentralClient.generation) {
+    eraseZentralKey(masterKey)
+    return
+  }
+
   userKey.value = masterKey
+  nativeKeyInMemory.value = nativeFlow
+  masterPasswordForPhone.value = nativeFlow && unlockMethod === 'master-password'
   restoreSelectedItemPending.value = true
   vaultRevision.value += 1
   isLoggedIn.value = true
 
-  if (keepUnlocked) {
+  if (keepUnlocked && !nativeFlow) {
     saveSessionKey(masterKey)
   } else {
     clearSessionKey()
   }
 
-  const loaded = await loadVault()
+  const loaded = await loadVault(initialSync)
 
-  if (!loaded && !sessionExpired.value) {
+  if (!loaded && !sessionExpired.value && userKey.value === masterKey) {
     clearSessionKey()
     resetVaultState()
   }
 }
 
 function handleWardenSessionExpired() {
+  zentralClient?.invalidate()
   if (!isLoggedIn.value || !userKey.value) {
     return
   }
@@ -1051,10 +1087,11 @@ async function onSessionRestored({
   masterKey = null,
   keepUnlocked = true,
 } = {}) {
+  masterPasswordForPhone.value = false
   if (masterKey) {
     userKey.value = masterKey
 
-    if (keepUnlocked) {
+    if (keepUnlocked && !nativeKeyInMemory.value && !zentralClient?.available) {
       saveSessionKey(masterKey)
     } else {
       clearSessionKey()
@@ -1074,12 +1111,18 @@ async function onSessionRestored({
   }
 }
 
-async function loadVault() {
+async function loadVault(initialSync = null) {
+  const key = userKey.value
+  const revision = vaultRevision.value
+  const current = () => key && userKey.value === key
+    && vaultRevision.value === revision && isLoggedIn.value
+  if (!current()) return false
   loading.value = true
   try {
-    const sync = toPascal(await VaultwardenApi.sync())
+    const sync = toPascal(initialSync ?? await VaultwardenApi.sync())
+    if (!current()) return false
 
-    vaultProfile.value = {
+    const profile = {
       ...(sync.Profile ?? {}),
       UserDecryption: sync.UserDecryption ?? {},
     }
@@ -1088,7 +1131,7 @@ async function loadVault() {
     let orgKeys = {}
     const orgs = sync.Profile?.Organizations ?? []
 
-    organizations.value = orgs.map(org => ({
+    const nextOrganizations = orgs.map(org => ({
       id: org.Id,
       name: org.Name || org.Identifier || org.Id,
       type: Number(org.Type),
@@ -1099,7 +1142,7 @@ async function loadVault() {
 
     if (sync.Profile?.PrivateKey && orgs.length > 0) {
       try {
-        const rsaKey = await decryptRsaPrivateKey(sync.Profile.PrivateKey, userKey.value)
+        const rsaKey = await decryptRsaPrivateKey(sync.Profile.PrivateKey, key)
         orgKeys = await decryptOrgKeys(orgs, rsaKey)
         console.info(`[nc_bitwarden] ${Object.keys(orgKeys).length}/${orgs.length} Org-Keys entschlüsselt`)
       } catch (e) {
@@ -1107,16 +1150,14 @@ async function loadVault() {
       }
     }
 
-    organizationKeys.value = orgKeys
-
     // Ordner
     const folderResults = await Promise.allSettled(
       (sync.Folders ?? []).map(async f => ({
         id: f.Id,
-        name: await decryptEncString(f.Name, userKey.value.encKey, userKey.value.macKey),
+        name: await decryptEncString(f.Name, key.encKey, key.macKey),
       })),
     )
-    folders.value = folderResults
+    const nextFolders = folderResults
       .filter(result => result.status === 'fulfilled')
       .map(result => result.value)
 
@@ -1160,9 +1201,9 @@ async function loadVault() {
       )
     }
 
-    collections.value = collectionResults
+    const nextCollections = collectionResults
       .filter(result => result.status === 'fulfilled')
-      .map(result => decorateCollection(result.value))
+      .map(result => result.value)
 
     // Bound the number of simultaneous WebCrypto operations.
     const cipherResults = await mapSettledWithConcurrency(
@@ -1170,7 +1211,7 @@ async function loadVault() {
       CIPHER_DECRYPT_CONCURRENCY,
       cipher => decryptCipher(
         cipher,
-        userKey.value,
+        key,
         orgKeys,
       ),
     )
@@ -1185,11 +1226,11 @@ async function loadVault() {
       )
     }
 
-    items.value = cipherResults
+    const nextItems = cipherResults
       .filter(result => result.status === 'fulfilled')
       .map(result => result.value)
 
-    const degraded = items.value.filter(item =>
+    const degraded = nextItems.filter(item =>
       item.decryptionFailed === true,
     ).length
 
@@ -1198,6 +1239,14 @@ async function loadVault() {
         `[nc_bitwarden] ${degraded} Einträge wurden wegen Entschlüsselungsfehlern schreibgeschützt`,
       )
     }
+
+    if (!current()) return false
+    vaultProfile.value = profile
+    organizations.value = nextOrganizations
+    organizationKeys.value = orgKeys
+    folders.value = nextFolders
+    collections.value = nextCollections.map(decorateCollection)
+    items.value = nextItems
 
     if (restoreSelectedItemPending.value) {
       restoreSelectedItemFromStorage()
@@ -1216,11 +1265,17 @@ async function loadVault() {
     console.error('[nc_bitwarden] loadVault Fehler:', e)
     return false
   } finally {
-    loading.value = false
+    if (current()) loading.value = false
   }
 }
 
 function resetVaultState() {
+  if (nativeKeyInMemory.value) eraseZentralKey(userKey.value)
+  zentralClient?.invalidate()
+  vaultRevision.value += 1
+  loading.value = false
+  nativeKeyInMemory.value = false
+  masterPasswordForPhone.value = false
   userKey.value = null
   isLoggedIn.value = false
   sessionExpired.value = false
@@ -1268,6 +1323,7 @@ async function logout() {
    * aus der Nextcloud-Sitzung entfernt.
    */
   clearSessionKey()
+  if (nativeKeyInMemory.value) eraseZentralKey(userKey.value)
   resetVaultState()
 
   try {
@@ -1281,6 +1337,10 @@ async function logout() {
 }
 
 onMounted(async () => {
+  window.addEventListener(ZENTRAL_LOCK_EVENT, lockZentralVault)
+  window.addEventListener('missionleben-warden-resumed', resumeZentralVault)
+  window.addEventListener('pagehide', lockZentralVault)
+  document.addEventListener('visibilitychange', handleNativeVisibility)
   window.addEventListener(
     WARDEN_SESSION_EXPIRED_EVENT,
     handleWardenSessionExpired,
@@ -1288,6 +1348,11 @@ onMounted(async () => {
 
   try {
     await loadOrganizationNoticeSettings()
+    if (zentralClient && typeof window.MissionLebenWarden?.postMessage === 'function') {
+      // Fresh SSO is required in this WebView; never restore a plaintext tab key.
+      clearSessionKey()
+      return
+    }
     const restoredKey = restoreSessionKey()
 
     if (!restoredKey) {
@@ -1311,11 +1376,39 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  lockZentralVault()
+  window.removeEventListener(ZENTRAL_LOCK_EVENT, lockZentralVault)
+  window.removeEventListener('missionleben-warden-resumed', resumeZentralVault)
+  window.removeEventListener('pagehide', lockZentralVault)
+  document.removeEventListener('visibilitychange', handleNativeVisibility)
   window.removeEventListener(
     WARDEN_SESSION_EXPIRED_EVENT,
     handleWardenSessionExpired,
   )
 })
+
+function lockZentralVault() {
+  if (!zentralClient || typeof window.MissionLebenWarden?.postMessage !== 'function') return
+  zentralClient?.invalidate()
+  nativeVaultLocked.value = true
+  if (!nativeKeyInMemory.value) return
+  const key = userKey.value
+  clearSessionKey()
+  resetVaultState()
+  eraseZentralKey(key)
+}
+
+function handleNativeVisibility() {
+  if (document.visibilityState === 'hidden') {
+    lockZentralVault()
+  } else {
+    nativeVaultLocked.value = false
+  }
+}
+
+function resumeZentralVault() {
+  if (zentralClient?.available) nativeVaultLocked.value = false
+}
 
 function updateItemAttachments(payload) {
   const cipherId = normalizeId(payload?.cipherId)

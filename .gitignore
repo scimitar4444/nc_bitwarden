@@ -1,5 +1,6 @@
 # Frontend-Abhängigkeiten
 /node_modules/
+/node_modules
 
 # Erzeugte Frontend-Dateien
 /css/

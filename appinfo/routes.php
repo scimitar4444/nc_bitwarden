@@ -15,6 +15,7 @@ return [
 		['name' => 'sso#callback', 'url' => '/sso/callback',   'verb' => 'GET'],
 		['name' => 'sso#twoFactor', 'url' => '/api/sso/two-factor', 'verb' => 'POST'],
 		['name' => 'sso#result',   'url' => '/api/sso/result', 'verb' => 'GET'],
+		['name' => 'zentral_unlock#context', 'url' => '/api/device-unlock/context', 'verb' => 'GET'],
 		['name' => 'vaultwarden_api#sync',         'url' => '/api/sync',          'verb' => 'GET'],
 		['name' => 'vaultwarden_api#getCiphers',   'url' => '/api/ciphers',       'verb' => 'GET'],
 		['name' => 'vaultwarden_api#getCipher',    'url' => '/api/ciphers/{id}',  'verb' => 'GET'],

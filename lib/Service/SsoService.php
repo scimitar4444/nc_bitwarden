@@ -38,6 +38,9 @@ final class SsoService {
 	}
 
 	public function createAuthorizationUrl(string $userId): string {
+		$this->session->remove('bw_sso_nextcloud_user_id');
+		$this->session->remove('bw_sso_login_id');
+		$this->session->remove('bw_sso_provider_fingerprint');
 		$settings = $this->getSelfHostedSettings($userId);
 		$vaultBase = rtrim((string)$settings['custom_url'], '/');
 		$providerFingerprint
@@ -185,6 +188,9 @@ final class SsoService {
 	}
 
 	public function logout(): void {
+		$this->session->remove('bw_sso_nextcloud_user_id');
+		$this->session->remove('bw_sso_login_id');
+		$this->session->remove('bw_sso_provider_fingerprint');
 		$this->session->remove(self::SESSION_TOKEN_KEY);
 		$this->session->remove(self::SESSION_REFRESH_KEY);
 		$this->session->remove(self::SESSION_EXPIRY_KEY);
@@ -425,6 +431,9 @@ final class SsoService {
 		}
 
 		$this->storeTokens($userId, $data);
+		$this->session->set('bw_sso_login_id', bin2hex(random_bytes(32)));
+		$this->session->set('bw_sso_nextcloud_user_id', $userId);
+		$this->session->set('bw_sso_provider_fingerprint', $this->providerFingerprint($userId));
 		$this->session->set(self::RESULT_KEY, $result);
 		$this->clearFlow();
 	}

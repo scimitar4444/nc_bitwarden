@@ -375,6 +375,11 @@ import {
 import {
   shouldAutoStartSso,
 } from '../utils/ssoLogin.js'
+import {
+  eraseZentralKey,
+  getZentralUnlockClient,
+  tryZentralUnlock,
+} from '../services/zentralUnlock.js'
 
 const props = defineProps({
   embedded: {
@@ -723,6 +728,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  getZentralUnlockClient()?.invalidate()
   window.removeEventListener('message', handleSsoMessage)
 
   if (ssoPopup && !ssoPopup.closed) {
@@ -1061,6 +1067,26 @@ async function loadSsoResult() {
 
     await loadPasskeyUnlockConfig()
 
+    const zentral = getZentralUnlockClient()
+    if (zentral?.available && !masterPassword.value) {
+      try {
+        const unlocked = await tryZentralUnlock(zentral, () => VaultwardenApi.sync())
+        if (unlocked) {
+          pendingSsoResult.value = null
+          emit('logged-in', {
+            ...unlocked,
+            keepUnlocked: false,
+            unlockMethod: 'zentral',
+          })
+          return
+        }
+      } catch (exception) {
+        if (exception.code === 'STALE_REQUEST') return
+        // No native error/payload is printed or used as UI text. Manual SSO
+        // master-password unlock remains available for absent/changed bindings.
+      }
+    }
+
     if (masterPassword.value) {
       await unlockSsoResult()
       return
@@ -1104,6 +1130,8 @@ async function createInitialMasterPassword() {
   }
 
   loading.value = true
+  const zentral = getZentralUnlockClient()
+  const nativeGeneration = zentral?.available ? zentral.generation : null
 
   try {
     const result = pendingSsoResult.value
@@ -1116,6 +1144,11 @@ async function createInitialMasterPassword() {
       ),
     })
 
+    if (nativeGeneration !== null && nativeGeneration !== zentral.generation) {
+      eraseZentralKey(completedSetup.masterKey)
+      return
+    }
+
     pendingSsoResult.value = null
     masterPasswordSetupRequired.value = false
     masterPassword.value = ''
@@ -1125,6 +1158,7 @@ async function createInitialMasterPassword() {
       masterKey: completedSetup.masterKey,
       keepUnlocked: effectiveKeepUnlocked.value,
       newSsoUser: completedSetup.newSsoUser,
+      unlockMethod: 'master-password',
     })
   } catch (exception) {
     error.value = exception.response?.data?.error
@@ -1154,6 +1188,8 @@ async function unlockSsoResultWithPasskey() {
   error.value = ''
   info.value = ''
   loading.value = true
+  const zentral = getZentralUnlockClient()
+  const nativeGeneration = zentral?.available ? zentral.generation : null
   passkeyUnlockLoading.value = true
 
   try {
@@ -1197,6 +1233,11 @@ async function unlockSsoResultWithPasskey() {
         customUrl: customUrl.value,
       },
     )
+
+    if (nativeGeneration !== null && nativeGeneration !== zentral.generation) {
+      eraseZentralKey(userKey)
+      return
+    }
 
     pendingSsoResult.value = null
     masterPassword.value = ''
@@ -1259,6 +1300,9 @@ async function unlockSsoResult() {
   info.value = ''
   loading.value = true
 
+  const zentral = getZentralUnlockClient()
+  const nativeGeneration = zentral?.available ? zentral.generation : null
+
   try {
     const result = pendingSsoResult.value
     const loginData = toPascal(result.loginData ?? {})
@@ -1295,6 +1339,11 @@ async function unlockSsoResult() {
       masterKeyBuffer,
     )
 
+    if (nativeGeneration !== null && nativeGeneration !== zentral.generation) {
+      eraseZentralKey(userKey)
+      return
+    }
+
     pendingSsoResult.value = null
     masterPassword.value = ''
 
@@ -1302,6 +1351,7 @@ async function unlockSsoResult() {
       masterKey: userKey,
       loginData,
       keepUnlocked: effectiveKeepUnlocked.value,
+      unlockMethod: 'master-password',
     })
   } catch (exception) {
     error.value = exception?.code === 'unsupported_kdf'

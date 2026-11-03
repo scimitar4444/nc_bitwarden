@@ -4,6 +4,19 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
+### Experimental — local prototype only
+
+- Optional personal-phone vault unlock through Mission Leben Zentral after
+  normal SSO and an explicit initial master-password/device connection
+- Independent native verification of the authenticated Nextcloud/Vaultwarden
+  account, provider and encrypted-user-key revision; no browser account assertion
+- Separate Android session-bound key wrapping, with no stored master password,
+  additional per-open biometric prompt or change to existing WebAuthn-PRF setup
+- Strict main-frame message validation, encrypted-profile key authentication,
+  memory-only native unlock, lifecycle cancellation and stale-sync rejection
+- Disabled by default in both builds and server configuration; not deployed or
+  released, with coordinated real-phone/backend acceptance still outstanding
+
 ### Added
 
 - Import Chrome CSV password exports directly in Warden into the personal vault

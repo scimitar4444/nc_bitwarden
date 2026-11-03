@@ -97,6 +97,9 @@ final class VaultwardenProxyService {
 		string $userId,
 		array $credentials,
 	): array {
+		$this->session->remove('bw_sso_nextcloud_user_id');
+		$this->session->remove('bw_sso_login_id');
+		$this->session->remove('bw_sso_provider_fingerprint');
 		$this->assertClassicLoginAllowed($userId);
 
 		$email = trim(
@@ -307,6 +310,9 @@ final class VaultwardenProxyService {
 	}
 
 	public function logout(): void {
+		$this->session->remove('bw_sso_nextcloud_user_id');
+		$this->session->remove('bw_sso_login_id');
+		$this->session->remove('bw_sso_provider_fingerprint');
 		$this->session->remove(self::SESSION_TOKEN_KEY);
 		$this->session->remove(self::SESSION_REFRESH_KEY);
 		$this->session->remove(self::SESSION_EXPIRY_KEY);

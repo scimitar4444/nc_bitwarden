@@ -1,6 +1,14 @@
 OC.L10N.register(
     "nc_bitwarden",
     {
+    "Connect this personal phone": "Dieses persönliche Handy verbinden",
+    "Disconnect this phone": "Verbindung dieses Handys entfernen",
+    "Unlock with the master password and reconnect this phone.": "Entsperre den Tresor mit dem Master-Passwort und verbinde dieses Handy erneut.",
+    "This phone is connected to your vault.": "Dieses Handy ist mit deinem Tresor verbunden.",
+    "You can connect this personal phone after unlocking with the master password.": "Du kannst dieses persönliche Handy nach dem Entsperren mit dem Master-Passwort verbinden.",
+    "Unlock with the master password before connecting this phone.": "Entsperre den Tresor mit dem Master-Passwort, bevor du dieses Handy verbindest.",
+    "The phone connection could not be changed. Unlock Zentral and try again.": "Die Handyverbindung konnte nicht geändert werden. Entsperre Zentral und versuche es erneut.",
+    "The vault is locked. Open Zentral to continue.": "Der Tresor ist gesperrt. Öffne Zentral, um fortzufahren.",
     "(empty)": "(leer)",
     "(no name)": "(kein Name)",
     "Add field": "Feld hinzufügen",
