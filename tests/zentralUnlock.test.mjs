@@ -159,8 +159,17 @@ function autoFixture({ key = vaultKey, bound = true, relink = false } = {}) {
   const f = fixture()
   f.view.MissionLebenWarden.postMessage = raw => {
     const request = JSON.parse(raw); f.requests.push(request)
-    queueMicrotask(() => f.reply(request, request.operation === 'status'
-      ? { bound, requiresRelink: relink } : { userKey: encodeZentralKey(key) }))
+    queueMicrotask(() => {
+      if (request.operation === 'unlock' && (!bound || relink)) {
+        f.view.MissionLebenWarden.onmessage({ data: JSON.stringify({ version: 1,
+          requestId: request.requestId, ok: false,
+          error: { code: relink ? 'KEY_REVISION_CHANGED' : 'NOT_BOUND' },
+        }) })
+      } else {
+        f.reply(request, request.operation === 'status'
+          ? { bound, requiresRelink: relink } : { userKey: encodeZentralKey(key) })
+      }
+    })
   }
   return f
 }
@@ -171,17 +180,25 @@ test('existing native binding opens only after encrypted profile authenticates t
   assert.deepEqual(result.masterKey, vaultKey)
   assert.equal(result.initialSync, encryptedSync)
   assert.equal(reads, 1)
-  assert.deepEqual(f.requests.map(r => r.operation), ['status', 'unlock'])
-  assert.equal('userKey' in f.requests[1], false)
+  assert.deepEqual(f.requests.map(r => r.operation), ['unlock'])
+  assert.equal('userKey' in f.requests[0], false)
 })
 
 for (const opts of [{ bound: false }, { relink: true }]) {
-  test('missing or changed native binding requires explicit password/link, no key request', async () => {
+  test('missing or changed native binding falls back without returning a key or syncing', async () => {
     const f = autoFixture(opts)
     assert.equal(await tryZentralUnlock(f.client, async () => { throw Error('Must not sync') }), null)
-    assert.deepEqual(f.requests.map(r => r.operation), ['status'])
+    assert.deepEqual(f.requests.map(r => r.operation), ['unlock'])
   })
 }
+
+test('trust/session/context failures never become a successful native unlock or invoke sync', async () => {
+  for (const code of ['SESSION_LOCKED', 'ACCOUNT_MISMATCH', 'CONTEXT_UNAVAILABLE', 'STALE_REQUEST']) {
+    const client = { available: true, generation: 0,
+      async request(operation) { assert.equal(operation, 'unlock'); throw Object.assign(new Error('synthetic'), { code }) } }
+    await assert.rejects(tryZentralUnlock(client, async () => { throw Error('Must not sync') }), { code })
+  }
+})
 
 test('wrong stored key cannot open another vault or degrade it into read-only', async () => {
   const f = autoFixture({ key: generateUserSymmetricKey() })

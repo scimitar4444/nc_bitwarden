@@ -1351,12 +1351,14 @@ onMounted(async () => {
   )
 
   try {
-    await loadOrganizationNoticeSettings()
+    const settingsReady = loadOrganizationNoticeSettings()
     if (zentralClient && typeof window.MissionLebenWarden?.postMessage === 'function') {
       // Fresh SSO is required in this WebView; never restore a plaintext tab key.
+      // Let LoginForm start while the same settings read is still in flight.
       clearSessionKey()
       return
     }
+    await settingsReady
     const restoredKey = restoreSessionKey()
 
     if (!restoredKey) {

@@ -30,6 +30,12 @@ All notable changes to Warden are documented in this file.
 - Move Chrome import from the vault toolbar into Warden settings in both ordinary
   browsers and the personal app, retaining the existing guarded import flow
 - Keep confirmed phone-connection changes when only the subsequent status refresh fails
+- Avoid a redundant native status/context request before the fully verified unlock,
+  and defer browser passkey configuration until it is actually needed for fallback
+- Share only concurrently running settings reads within the same Nextcloud user
+  context, without caching completed responses or changing authentication checks
+- Show progress during initial configuration and automatic unlock instead of
+  briefly displaying classic/TOTP/master-password forms before they are needed
 
 ### Added
 

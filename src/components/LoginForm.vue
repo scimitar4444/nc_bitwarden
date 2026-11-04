@@ -5,7 +5,12 @@
       'bw-login--embedded': embedded,
     }"
   >
-    <div class="bw-login__card">
+    <div v-if="initializing || nativeUnlockPending" class="bw-login__card" role="status">
+      <NcLoadingIcon :size="32" />
+      <p>{{ t('nc_bitwarden', 'Restoring vault session…') }}</p>
+    </div>
+
+    <div v-else class="bw-login__card">
       <img
         src="../../img/app.svg"
         class="bw-login__logo"
@@ -494,6 +499,8 @@ function applyTabUnlockSettings(settings) {
 }
 const masterPasswordLossAcknowledged = ref(false)
 const loading = ref(false)
+const initializing = ref(true)
+const nativeUnlockPending = ref(false)
 const error = ref('')
 const info = ref('')
 
@@ -677,91 +684,95 @@ const primaryDisabled = computed(() => {
 onMounted(async () => {
   window.addEventListener('message', handleSsoMessage)
 
-  const ssoReturn = consumeSsoReturn()
+  try {
+    const ssoReturn = consumeSsoReturn()
 
-  if (ssoReturn.handledByOpener) {
-    return
-  }
+    if (ssoReturn.handledByOpener) {
+      return
+    }
 
-  const [
-    settingsResult,
-    profileResult,
-  ] = await Promise.allSettled([
-    VaultwardenApi.getSettings(),
-    VaultwardenApi.getCurrentUserProfile(),
-  ])
+    const [
+      settingsResult,
+      profileResult,
+    ] = await Promise.allSettled([
+      VaultwardenApi.getSettings(),
+      VaultwardenApi.getCurrentUserProfile(),
+    ])
 
-  let useNextcloudEmail = true
+    let useNextcloudEmail = true
 
-  if (settingsResult.status === 'fulfilled') {
-    const settings = settingsResult.value ?? {}
+    if (settingsResult.status === 'fulfilled') {
+      const settings = settingsResult.value ?? {}
 
-    serverType.value = settings.server_type ?? ''
-    customUrl.value = settings.custom_url ?? ''
-    ssoEnabled.value = settings.sso_enabled === true
-    passkeyUnlockEnabled.value
-      = settings.passkey_unlock_enabled === true
-    classicLoginAllowed.value
-      = settings.classic_login_allowed !== false
+      serverType.value = settings.server_type ?? ''
+      customUrl.value = settings.custom_url ?? ''
+      ssoEnabled.value = settings.sso_enabled === true
+      passkeyUnlockEnabled.value
+        = settings.passkey_unlock_enabled === true
+      classicLoginAllowed.value
+        = settings.classic_login_allowed !== false
 
-    applyTabUnlockSettings(settings)
+      applyTabUnlockSettings(settings)
 
-    classicMode.value = !ssoEnabled.value
+      classicMode.value = !ssoEnabled.value
 
-    useNextcloudEmail
-      = settings.use_nextcloud_email !== false
+      useNextcloudEmail
+        = settings.use_nextcloud_email !== false
 
-    if (!useNextcloudEmail) {
-      const configuredEmail = settings.login_email?.trim()
+      if (!useNextcloudEmail) {
+        const configuredEmail = settings.login_email?.trim()
 
-      if (configuredEmail) {
-        email.value = configuredEmail
+        if (configuredEmail) {
+          email.value = configuredEmail
+        }
       }
+    } else {
+      console.warn(
+        '[nc_bitwarden] Settings could not be loaded:',
+        settingsResult.reason,
+      )
     }
-  } else {
-    console.warn(
-      '[nc_bitwarden] Settings could not be loaded:',
-      settingsResult.reason,
-    )
-  }
 
-  if (
-    useNextcloudEmail
-    && profileResult.status === 'fulfilled'
-  ) {
-    const profileEmail
-      = profileResult.value?.email?.trim()
+    if (
+      useNextcloudEmail
+      && profileResult.status === 'fulfilled'
+    ) {
+      const profileEmail
+        = profileResult.value?.email?.trim()
 
-    if (!email.value && profileEmail) {
-      email.value = profileEmail
+      if (!email.value && profileEmail) {
+        email.value = profileEmail
+      }
+    } else if (
+      useNextcloudEmail
+      && profileResult.status === 'rejected'
+    ) {
+      console.warn(
+        '[nc_bitwarden] Nextcloud email could not be loaded:',
+        profileResult.reason,
+      )
     }
-  } else if (
-    useNextcloudEmail
-    && profileResult.status === 'rejected'
-  ) {
-    console.warn(
-      '[nc_bitwarden] Nextcloud email could not be loaded:',
-      profileResult.reason,
-    )
-  }
 
-  if (ssoReturn.status) {
-    await processSsoStatus(ssoReturn.status)
-    return
-  }
+    if (ssoReturn.status) {
+      await processSsoStatus(ssoReturn.status)
+      return
+    }
 
-  if (
-    shouldAutoStartSso({
-      ssoEnabled: ssoEnabled.value,
-      classicLoginAllowed:
-        classicLoginAllowed.value,
-      hasSsoReturn: Boolean(ssoReturn.status),
-      reauthenticate: props.reauthenticate,
-    })
-  ) {
-    await startSsoLogin({
-      redirectInPlace: true,
-    })
+    if (
+      shouldAutoStartSso({
+        ssoEnabled: ssoEnabled.value,
+        classicLoginAllowed:
+          classicLoginAllowed.value,
+        hasSsoReturn: Boolean(ssoReturn.status),
+        reauthenticate: props.reauthenticate,
+      })
+    ) {
+      await startSsoLogin({
+        redirectInPlace: true,
+      })
+    }
+  } finally {
+    initializing.value = false
   }
 })
 
@@ -1125,10 +1136,9 @@ async function loadSsoResult() {
       return
     }
 
-    await loadPasskeyUnlockConfig()
-
     const zentral = getZentralUnlockClient()
     if (zentral?.available && !masterPassword.value) {
+      nativeUnlockPending.value = true
       try {
         const unlocked = await tryZentralUnlock(zentral, () => VaultwardenApi.sync())
         if (unlocked) {
@@ -1144,8 +1154,13 @@ async function loadSsoResult() {
         if (exception.code === 'STALE_REQUEST') return
         // No native error/payload is printed or used as UI text. Manual SSO
         // master-password unlock remains available for absent/changed bindings.
+      } finally {
+        nativeUnlockPending.value = false
       }
     }
+
+    // Only a manual fallback needs browser passkey configuration.
+    await loadPasskeyUnlockConfig()
 
     if (masterPassword.value) {
       await unlockSsoResult()

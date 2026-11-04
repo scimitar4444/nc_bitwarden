@@ -216,9 +216,14 @@ export class ZentralUnlockClient {
 export async function tryZentralUnlock(client, readSync) {
   if (!client?.available) return null
   const generation = client.generation
-  const status = await client.request('status')
-  if (!status.bound || status.requiresRelink) return null
-  const result = await client.request('unlock')
+  let result
+  try {
+    // Native unlock already performs a fresh verified-context/status check.
+    result = await client.request('unlock')
+  } catch (error) {
+    if (['NOT_BOUND', 'KEY_REVISION_CHANGED'].includes(error.code)) return null
+    throw error
+  }
   const masterKey = decodeZentralKey(result.userKey)
   let successful = false
   try {

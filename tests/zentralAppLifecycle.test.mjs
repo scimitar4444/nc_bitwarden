@@ -51,6 +51,13 @@ test('normal vault load still decrypts and publishes a complete snapshot', async
   assert.equal(f.state.loading.value, false)
 })
 
+test('a validated initial native sync is consumed without a second provider sync request', async () => {
+  const f = loadFixture(async () => { throw Error('Must reuse initial sync') })
+  assert.equal(await f.load({ Profile: { Id: 'synthetic-native-user', Organizations: [] }, Folders: [], Ciphers: [] }), true)
+  assert.equal(f.state.vaultProfile.value.Id, 'synthetic-native-user')
+  assert.equal(f.state.loading.value, false)
+})
+
 for (const action of ['lock', 'account-switch']) {
   test(`a delayed sync cannot restore data after ${action}`, async () => {
     const waiting = deferred()

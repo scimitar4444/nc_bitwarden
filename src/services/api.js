@@ -1,11 +1,16 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
+import { createInFlightRead } from '../utils/inFlightRead.js'
 import {
   isWardenSessionExpiredError,
   WARDEN_SESSION_EXPIRED_EVENT,
 } from '../utils/sessionExpiry.js'
 
 const base = (path) => generateUrl(`/apps/nc_bitwarden${path}`)
+const settingsRead = createInFlightRead(
+  async () => (await axios.get(base('/settings'))).data,
+  () => typeof document === 'undefined' ? null : document.head?.getAttribute('data-user'),
+)
 
 axios.interceptors.response.use(
   response => response,
@@ -14,6 +19,7 @@ axios.interceptors.response.use(
       typeof window !== 'undefined'
       && isWardenSessionExpiredError(exception)
     ) {
+      settingsRead.invalidate()
       window.dispatchEvent(
         new CustomEvent(
           WARDEN_SESSION_EXPIRED_EVENT,
@@ -34,20 +40,32 @@ axios.interceptors.response.use(
 )
 
 export const VaultwardenApi = {
-  async getSettings() { return (await axios.get(base('/settings'))).data },
-  async saveSettings(data) { return (await axios.post(base('/settings'), data)).data },
+  getSettings() { return settingsRead.read() },
+  async saveSettings(data) {
+    settingsRead.invalidate()
+    try {
+      return (await axios.post(base('/settings'), data)).data
+    } finally {
+      settingsRead.invalidate()
+    }
+  },
   async getPreferences() {
     return (
       await axios.get(base('/settings/preferences'))
     ).data
   },
   async savePreferences(preferences) {
-    return (
-      await axios.post(
-        base('/settings/preferences'),
-        { preferences },
-      )
-    ).data
+    settingsRead.invalidate()
+    try {
+      return (
+        await axios.post(
+          base('/settings/preferences'),
+          { preferences },
+        )
+      ).data
+    } finally {
+      settingsRead.invalidate()
+    }
   },
 
   async getPasskeyUnlockConfig() {
@@ -118,7 +136,10 @@ export const VaultwardenApi = {
     return (await axios.post(base('/api/login'), data)).data
   },
   async refresh() { return (await axios.post(base('/api/refresh'))).data },
-  async logout() { return (await axios.post(base('/api/logout'))).data },
+  async logout() {
+    settingsRead.invalidate()
+    return (await axios.post(base('/api/logout'))).data
+  },
   async setMasterPassword(data) {
     return (
       await axios.post(
