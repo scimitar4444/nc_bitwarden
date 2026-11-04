@@ -216,6 +216,18 @@
                 <span>{{ compactPane === 'items' ? t('nc_bitwarden', 'Folders') : t('nc_bitwarden', 'Back') }}</span>
               </button>
             </template>
+            <template #navigationSettings>
+              <button
+                type="button"
+                class="bw-phone-navigation bw-phone-settings"
+                :disabled="loading || manualRefreshBlocked"
+                :title="t('nc_bitwarden', 'Settings')"
+                :aria-label="t('nc_bitwarden', 'Settings')"
+                @click="showWardenSettings = true"
+              >
+                <CogOutlineIcon :size="20" />
+              </button>
+            </template>
             <template #searchActions>
               <button
                 type="button"
@@ -501,6 +513,7 @@ import LockOutlineIcon from 'vue-material-design-icons/LockOutline.vue'
 import RefreshIcon from 'vue-material-design-icons/Refresh.vue'
 import ChevronLeftIcon from 'vue-material-design-icons/ChevronLeft.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
+import CogOutlineIcon from 'vue-material-design-icons/CogOutline.vue'
 import { createPhoneNavigation } from './utils/phoneNavigation.js'
 import LoginForm from './components/LoginForm.vue'
 import VaultList from './components/VaultList.vue'
@@ -3213,6 +3226,12 @@ function openEditForm(item) {
 .bw-phone-navigation:disabled {
   opacity: 0.65;
   cursor: default;
+}
+
+.bw-phone-settings {
+  width: 40px;
+  flex: 0 0 40px;
+  padding: 0.25rem;
 }
 
 .bw-unlocked > .bw-layout {

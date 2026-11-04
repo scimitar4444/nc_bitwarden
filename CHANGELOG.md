@@ -42,6 +42,8 @@ All notable changes to Warden are documented in this file.
 
 ### Added
 
+- Keep phone settings directly reachable through a gear beside the persistent
+  category selector, without opening folder navigation first
 - Keep phone categories beside a visible internal Back/Folders control in list
   and detail views; make category selection end global search explicitly
 - Restore the selected category after sync and refresh without overwriting its

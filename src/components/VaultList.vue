@@ -199,6 +199,7 @@
               </button>
             </div>
           </details>
+          <slot v-if="searchTarget" name="navigationSettings" />
         </div>
       </Teleport>
       <!-- Ordner -->
@@ -602,7 +603,10 @@
         {{ t('nc_bitwarden', 'Generate password') }}
       </NcButton>
 
-      <NcButton @click="$emit('settings')">
+      <NcButton
+        v-if="!searchTarget"
+        @click="$emit('settings')"
+      >
         <template #icon>
           <CogOutlineIcon :size="16" />
         </template>
