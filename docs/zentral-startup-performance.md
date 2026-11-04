@@ -1,4 +1,8 @@
-# Local startup optimization; fresh SSO remains mandatory
+# Local startup optimization; fresh SSO remains the default
+
+The narrow patch below is the independently committed baseline 18b9301. A
+separate, disabled-by-default native-authorized resume extension is documented
+in `zentral-startup-resume.md`; it is not a session-only shortcut or a deployment.
 
 Baseline from the real TCL test on 04.11.2026: 4,733 ms from opening Warden to
 the native unlock response. The first Nextcloud PAGE_FINISHED occurred at

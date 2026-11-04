@@ -7,12 +7,15 @@ export const ZENTRAL_LOCK_EVENT = 'missionleben-warden-locked'
 export const ZENTRAL_ENTRY_URL = 'https://nextcloud.mission-leben.de/apps/nc_bitwarden/'
 const FEATURE_ENABLED = typeof import.meta.env !== 'undefined'
   && import.meta.env.VITE_WARDEN_ZENTRAL_UNLOCK_PROTOTYPE === 'true'
+const RESUME_ENABLED = typeof import.meta.env !== 'undefined'
+  && import.meta.env.VITE_WARDEN_ZENTRAL_SESSION_RESUME_PROTOTYPE === 'true'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 const ERROR_CODES = new Set([
   'FEATURE_DISABLED', 'UNSUPPORTED', 'INVALID_REQUEST', 'SESSION_LOCKED',
   'PERSONAL_MODE_REQUIRED', 'ACCOUNT_MISMATCH', 'CONTEXT_EXPIRED',
   'CONTEXT_UNAVAILABLE', 'NOT_BOUND', 'KEY_REVISION_CHANGED', 'ALREADY_BOUND',
   'CANCELLED', 'STALE_REQUEST', 'INTERNAL_ERROR',
+  'APP_ACCESS_DENIED', 'APP_ACCESS_UNAVAILABLE',
 ])
 
 function failure(code) {
@@ -65,9 +68,10 @@ export function decodeZentralKey(value) {
 }
 
 export class ZentralUnlockClient {
-  constructor({ view, enabled = false, timeoutMs = 20_000, confirmationTimeoutMs = 60_000 }) {
+  constructor({ view, enabled = false, resumeEnabled = false, timeoutMs = 20_000, confirmationTimeoutMs = 60_000 }) {
     this.view = view
     this.enabled = enabled
+    this.resumeEnabled = resumeEnabled
     this.timeoutMs = timeoutMs
     this.confirmationTimeoutMs = confirmationTimeoutMs
     this.pending = new Map()
@@ -98,6 +102,17 @@ export class ZentralUnlockClient {
     }
   }
 
+  get resumeAvailable() {
+    if (!this.available || !this.resumeEnabled) return false
+    const agent = this.view.navigator?.userAgent
+    if (typeof agent !== 'string') return false
+    // These tokens select a protocol attempt; only native grants authorize it.
+    return ['MissionLebenWardenRelay/', 'MissionLebenWardenResume/'].every(prefix => {
+      const versions = agent.split(/\s+/u).filter(token => token.startsWith(prefix))
+      return versions.length === 1 && versions[0] === `${prefix}1`
+    })
+  }
+
   invalidate() {
     this.generation++
     for (const { reject, timer } of this.pending.values()) {
@@ -118,10 +133,11 @@ export class ZentralUnlockClient {
 
   async request(operation, key = null) {
     if (!this.available) throw failure('UNSUPPORTED')
-    if (!['capabilities', 'status', 'enroll', 'unlock', 'forget'].includes(operation)
+    if (!['capabilities', 'status', 'enroll', 'unlock', 'resume', 'forget'].includes(operation)
       || (operation === 'enroll') !== Boolean(key)) {
       throw failure('INVALID_REQUEST')
     }
+    if (operation === 'resume' && !this.resumeAvailable) throw failure('UNSUPPORTED')
     if (this.pending.size >= 4) throw failure('INVALID_REQUEST')
     const requestId = globalThis.crypto.randomUUID()
     const request = { version: 1, requestId, operation }
@@ -196,6 +212,7 @@ export class ZentralUnlockClient {
         case 'forget':
           valid = exactKeys(result, ['bound']) && result.bound === (pending.operation === 'enroll')
           break
+        case 'resume':
         case 'unlock': {
           if (exactKeys(result, ['userKey'])) {
             const key = decodeZentralKey(result.userKey)
@@ -214,12 +231,21 @@ export class ZentralUnlockClient {
 }
 
 export async function tryZentralUnlock(client, readSync) {
+  return tryNativeUnlock(client, readSync, 'unlock')
+}
+
+export async function tryZentralResume(client, readSync) {
+  if (!client?.resumeAvailable) return null
+  return tryNativeUnlock(client, readSync, 'resume')
+}
+
+async function tryNativeUnlock(client, readSync, operation) {
   if (!client?.available) return null
   const generation = client.generation
   let result
   try {
     // Native unlock already performs a fresh verified-context/status check.
-    result = await client.request('unlock')
+    result = await client.request(operation)
   } catch (error) {
     if (['NOT_BOUND', 'KEY_REVISION_CHANGED'].includes(error.code)) return null
     throw error
@@ -248,6 +274,6 @@ let sharedClient = null
 
 export function getZentralUnlockClient() {
   if (!FEATURE_ENABLED || typeof window === 'undefined') return null
-  sharedClient ??= new ZentralUnlockClient({ view: window, enabled: true })
+  sharedClient ??= new ZentralUnlockClient({ view: window, enabled: true, resumeEnabled: RESUME_ENABLED })
   return sharedClient
 }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { generateEncryptedRsaKeyPair, generateUserSymmetricKey } from '../src/services/crypto.js'
 import {
   decodeZentralKey, encodeZentralKey, eraseZentralKey, getZentralUnlockClient,
-  tryZentralUnlock, ZentralUnlockClient, ZENTRAL_ENTRY_URL, ZENTRAL_LOCK_EVENT,
+  tryZentralResume, tryZentralUnlock, ZentralUnlockClient, ZENTRAL_ENTRY_URL, ZENTRAL_LOCK_EVENT,
 } from '../src/services/zentralUnlock.js'
 
 function fixture(options = {}) {
@@ -209,5 +209,92 @@ test('lock while validating encrypted profile prevents a late unlock', async () 
   const f = autoFixture()
   await assert.rejects(tryZentralUnlock(f.client, async () => {
     f.view.dispatchEvent(new Event(ZENTRAL_LOCK_EVENT)); return encryptedSync
+  }), { code: 'STALE_REQUEST' })
+})
+
+const resumeAgent = 'SyntheticWebView MissionLebenWardenRelay/1 MissionLebenWardenResume/1'
+function resumeFixture() {
+  const f = autoFixture()
+  f.client.resumeEnabled = true
+  f.view.navigator = { userAgent: resumeAgent }
+  return f
+}
+
+test('resume stays disabled without its own build opt-in, exact version markers and an approved top document', async () => {
+  const f = resumeFixture()
+  f.client.resumeEnabled = false
+  assert.equal(f.client.resumeAvailable, false)
+  await assert.rejects(f.client.request('resume'), { code: 'UNSUPPORTED' })
+  f.client.resumeEnabled = true
+  for (const agent of [undefined, false, '', 'MissionLebenWardenResume/1', 'MissionLebenWardenRelay/1',
+    resumeAgent.replace('Resume/1', 'Resume/2'), resumeAgent.replace('Relay/1', 'Relay/0'),
+    resumeAgent + ' MissionLebenWardenResume/1', resumeAgent + ' MissionLebenWardenResume/2',
+    resumeAgent + ' MissionLebenWardenRelay/2', resumeAgent.replace('Resume/1', 'Resume/10')]) {
+    f.view.navigator.userAgent = agent
+    assert.equal(f.client.resumeAvailable, false)
+    await assert.rejects(f.client.request('resume'), { code: 'UNSUPPORTED' })
+  }
+  f.view.navigator.userAgent = resumeAgent
+  for (const url of [ZENTRAL_ENTRY_URL + '?sso=complete', ZENTRAL_ENTRY_URL + '?sso=', ZENTRAL_ENTRY_URL + '#other',
+    'https://nextcloud.mission-leben.de/apps/files/', 'https://other.test/apps/nc_bitwarden/']) {
+    f.view.location.href = url
+    assert.equal(f.client.resumeAvailable, false)
+    await assert.rejects(f.client.request('resume'), { code: 'UNSUPPORTED' })
+  }
+  f.view.location.href = ZENTRAL_ENTRY_URL
+  f.view.top = {}
+  assert.equal(f.client.resumeAvailable, false)
+  f.view.top = f.view
+  f.client.enabled = false
+  assert.equal(f.client.resumeAvailable, false)
+  assert.equal(f.requests.length, 0)
+})
+
+test('resume sends no identity or key assertion and opens only after the current RSA profile authenticates the returned key', async () => {
+  const f = resumeFixture(); let reads = 0
+  const opened = await tryZentralResume(f.client, async () => { reads++; return encryptedSync })
+  assert.equal(reads, 1)
+  assert.deepEqual(opened.masterKey, vaultKey)
+  assert.equal(opened.initialSync, encryptedSync)
+  assert.equal(f.requests.length, 1)
+  assert.equal(f.requests[0].operation, 'resume')
+  assert.deepEqual(Object.keys(f.requests[0]), ['version', 'requestId', 'operation'])
+  eraseZentralKey(opened.masterKey)
+  await assert.rejects(f.client.request('resume', vaultKey), { code: 'INVALID_REQUEST' })
+})
+
+test('new resume operation keeps exact response schemas and unchanged capability replies', async () => {
+  for (const result of [{}, { userKey: encodeZentralKey(vaultKey), bound: true }, { userKey: 'invalid' }]) {
+    const f = fixture({ resumeEnabled: true }); f.view.navigator = { userAgent: resumeAgent }
+    const pending = f.client.request('resume')
+    f.reply(f.requests[0], result)
+    await assert.rejects(pending, { code: 'INVALID_REQUEST' })
+  }
+  const f = fixture({ resumeEnabled: true }); f.view.navigator = { userAgent: resumeAgent }
+  const pending = f.client.request('capabilities')
+  f.reply(f.requests[0], { supported: true, ssoRelayVersion: 1, sessionResumeVersion: 1 })
+  await assert.rejects(pending, { code: 'INVALID_REQUEST' })
+})
+
+test('denied/unavailable application access and absent native support cannot trigger sync or release a resume key', async () => {
+  for (const code of ['APP_ACCESS_DENIED', 'APP_ACCESS_UNAVAILABLE', 'UNSUPPORTED', 'SESSION_LOCKED', 'CONTEXT_UNAVAILABLE']) {
+    const f = fixture({ resumeEnabled: true }); f.view.navigator = { userAgent: resumeAgent }
+    const pending = tryZentralResume(f.client, async () => { throw Error('Must not sync') })
+    f.view.MissionLebenWarden.onmessage({ data: JSON.stringify({ version: 1, requestId: f.requests[0].requestId,
+      ok: false, error: { code } }) })
+    await assert.rejects(pending, { code, message: code })
+  }
+  assert.equal(await tryZentralResume({ resumeAvailable: false }, () => { throw Error('Must not sync') }), null)
+})
+
+test('a resume key cannot open the wrong account profile or survive a lifecycle change during sync', async () => {
+  const wrong = resumeFixture()
+  const otherRsa = await generateEncryptedRsaKeyPair(generateUserSymmetricKey())
+  await assert.rejects(tryZentralResume(wrong.client, async () => ({ Profile: { PrivateKey: otherRsa.encryptedPrivateKey } })), { code: 'KEY_REVISION_CHANGED' })
+  const missing = resumeFixture()
+  await assert.rejects(tryZentralResume(missing.client, async () => ({ Profile: {} })), { code: 'CONTEXT_UNAVAILABLE' })
+  const locked = resumeFixture()
+  await assert.rejects(tryZentralResume(locked.client, async () => {
+    locked.view.dispatchEvent(new Event(ZENTRAL_LOCK_EVENT)); return encryptedSync
   }), { code: 'STALE_REQUEST' })
 })

@@ -403,6 +403,7 @@ import {
 import {
   eraseZentralKey,
   getZentralUnlockClient,
+  tryZentralResume,
   tryZentralUnlock,
 } from '../services/zentralUnlock.js'
 import { startZentralSsoRelay } from '../services/zentralSsoRelay.js'
@@ -767,6 +768,7 @@ onMounted(async () => {
         reauthenticate: props.reauthenticate,
       })
     ) {
+      if (await resumeNativeSession()) return
       await startSsoLogin({
         redirectInPlace: true,
       })
@@ -775,6 +777,24 @@ onMounted(async () => {
     initializing.value = false
   }
 })
+
+async function resumeNativeSession() {
+  const zentral = getZentralUnlockClient()
+  if (!zentral?.resumeAvailable) return false
+  nativeUnlockPending.value = true
+  try {
+    const unlocked = await tryZentralResume(zentral, () => VaultwardenApi.sync())
+    if (!unlocked) return false
+    emit('logged-in', { ...unlocked, keepUnlocked: false, unlockMethod: 'zentral' })
+    return true
+  } catch (exception) {
+    // A failed access/session/binding proof uses full SSO. A lifecycle change
+    // must not trigger navigation after lock or abandon another document.
+    return exception.code === 'STALE_REQUEST'
+  } finally {
+    nativeUnlockPending.value = false
+  }
+}
 
 onBeforeUnmount(() => {
   resolveNativeReauthentication(false)

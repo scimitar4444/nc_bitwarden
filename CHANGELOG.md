@@ -36,6 +36,9 @@ All notable changes to Warden are documented in this file.
   context, without caching completed responses or changing authentication checks
 - Show progress during initial configuration and automatic unlock instead of
   briefly displaying classic/TOTP/master-password forms before they are needed
+- Add a separately disabled startup-resume pilot for a compatible personal app
+  that freshly verifies both application grants before native key release;
+  retain full SSO for existing clients, failed proofs and account initialization
 
 ### Added
 

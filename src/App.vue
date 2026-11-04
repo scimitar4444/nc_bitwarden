@@ -1353,7 +1353,8 @@ onMounted(async () => {
   try {
     const settingsReady = loadOrganizationNoticeSettings()
     if (zentralClient && typeof window.MissionLebenWarden?.postMessage === 'function') {
-      // Fresh SSO is required in this WebView; never restore a plaintext tab key.
+      // LoginForm verifies SSO or a separately enabled native session resume.
+      // Never restore a plaintext tab key in this WebView.
       // Let LoginForm start while the same settings read is still in flight.
       clearSessionKey()
       return
