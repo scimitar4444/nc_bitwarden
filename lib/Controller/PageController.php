@@ -3,8 +3,8 @@
 namespace OCA\NcBitwarden\Controller;
 
 use OCA\NcBitwarden\AppInfo\AppConstants;
-use OCA\NcBitwarden\Service\ZentralUnlockContextService;
 use OCA\NcBitwarden\Service\ZentralNativeClient;
+use OCA\NcBitwarden\Service\ZentralUnlockContextService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;

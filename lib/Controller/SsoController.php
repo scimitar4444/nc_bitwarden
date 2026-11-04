@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OCA\NcBitwarden\Controller;
 
 use OCA\NcBitwarden\Service\SsoService;
-use OCA\NcBitwarden\Service\ZentralSsoRelayService;
 use OCA\NcBitwarden\Service\ZentralNativeClient;
+use OCA\NcBitwarden\Service\ZentralSsoRelayService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;

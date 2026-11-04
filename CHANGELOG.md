@@ -42,6 +42,8 @@ All notable changes to Warden are documented in this file.
 
 ### Added
 
+- Show a server-rendered update notice for older Zentral apps before any Warden
+  login starts; distinguish unsupported phone profiles and WebView capabilities
 - Register the German catalog bundled with each frontend build before mounting,
   so an older cached catalog cannot leave phone setup and new settings in English
 - Keep phone settings directly reachable through a gear beside the persistent
