@@ -1,6 +1,9 @@
 OC.L10N.register(
     "nc_bitwarden",
     {
+    "Folders and collections": "Ordner und Sammlungen",
+    "Back": "Zurück",
+    "Finish editing or close the open dialog before going back.": "Beende die Bearbeitung oder schließe den geöffneten Dialog, bevor du zurückgehst.",
     "Import Chrome CSV passwords into your personal vault.": "Übernimm Zugangsdaten aus einer Chrome-CSV-Datei in deinen persönlichen Tresor.",
     "Open import": "Import öffnen",
     "Personal phone": "Persönliches Handy",

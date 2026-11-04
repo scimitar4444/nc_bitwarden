@@ -118,78 +118,84 @@
     </Teleport>
 
     <div class="bw-vault__navigation">
-      <!-- Kompakter Kategorienfilter -->
-      <div class="bw-vault__folders bw-vault__categories">
-        <div class="bw-vault__section-heading">
-          <span
-            class="
-              bw-vault__section-title
-              bw-vault__section-title--static
-            "
-          >
-            {{ t('nc_bitwarden', 'Category') }}
-          </span>
-        </div>
-
-        <details
-          ref="categoryMenu"
-          class="bw-category-select"
-        >
-          <summary class="bw-category-select__current">
-            <component
-              :is="activeCategory.icon"
-              :size="18"
-              class="bw-category-select__icon"
-            />
-
-            <span class="bw-category-select__label">
-              {{ activeCategory.label }}
-            </span>
-
-            <span class="bw-folder__count">
-              {{ categoryCount(activeCategory.id) }}
-            </span>
-
-            <ChevronDownIcon
-              :size="18"
-              class="bw-category-select__chevron"
-            />
-          </summary>
-
-          <div class="bw-category-select__menu">
-            <button
-              v-for="category in visibleCategories"
-              :key="category.id"
-              type="button"
-              class="bw-category-select__option"
-              :class="{
-                'bw-category-select__option--active':
-                  selectedCategory === category.id
-                  && selectedFolder === null
-                  && selectedCollection === null,
-                'bw-category-select__option--trash':
-                  category.id === 'trash',
-              }"
-              @click="selectCategory(category.id)"
+      <Teleport defer :to="searchTarget || 'body'" :disabled="!searchTarget">
+        <!-- Kompakter Kategorienfilter -->
+        <div
+          class="bw-vault__folders bw-vault__categories"
+          :inert="searchTarget && searchResultsDisabled || undefined">
+          <div class="bw-vault__section-heading">
+            <span
+              class="
+                bw-vault__section-title
+                bw-vault__section-title--static
+              "
             >
+              {{ t('nc_bitwarden', 'Category') }}
+            </span>
+          </div>
+
+          <slot v-if="searchTarget" name="navigationActions" />
+
+          <details
+            ref="categoryMenu"
+            class="bw-category-select"
+          >
+            <summary class="bw-category-select__current">
               <component
-                :is="category.icon"
+                :is="activeCategory.icon"
                 :size="18"
                 class="bw-category-select__icon"
               />
 
               <span class="bw-category-select__label">
-                {{ category.label }}
+                {{ activeCategory.label }}
               </span>
 
               <span class="bw-folder__count">
-                {{ categoryCount(category.id) }}
+                {{ filtered.length }}
               </span>
-            </button>
-          </div>
-        </details>
-      </div>
 
+              <ChevronDownIcon
+                :size="18"
+                class="bw-category-select__chevron"
+              />
+            </summary>
+
+            <div class="bw-category-select__menu">
+              <button
+                v-for="category in visibleCategories"
+                :key="category.id"
+                type="button"
+                class="bw-category-select__option"
+                :class="{
+                  'bw-category-select__option--active':
+                    selectedCategory === category.id
+                    && !normalizedSearchTerm
+                    && selectedFolder === null
+                    && selectedCollection === null,
+                  'bw-category-select__option--trash':
+                    category.id === 'trash',
+                }"
+                @click="selectCategory(category.id)"
+              >
+                <component
+                  :is="category.icon"
+                  :size="18"
+                  class="bw-category-select__icon"
+                />
+
+                <span class="bw-category-select__label">
+                  {{ category.label }}
+                </span>
+
+                <span class="bw-folder__count">
+                  {{ categoryCount(category.id) }}
+                </span>
+              </button>
+            </div>
+          </details>
+        </div>
+      </Teleport>
       <!-- Ordner -->
       <div class="bw-vault__folders">
         <div class="bw-vault__section-heading">
@@ -1099,12 +1105,6 @@ const categories = [
   },
 ]
 
-const activeCategory = computed(() =>
-  categories.find(category =>
-    category.id === selectedCategory.value,
-  ) ?? categories[0],
-)
-
 const STANDARD_CATEGORY_IDS = new Set([
   'all',
   'favorites',
@@ -1453,6 +1453,7 @@ function dropOnCollection(event, collection) {
 }
 
 function selectCategory(categoryId) {
+  search.value = ''
   selectedCategory.value = categoryId
   selectedFolder.value = null
   selectedCollection.value = null
@@ -1466,6 +1467,7 @@ function selectCategory(categoryId) {
 }
 
 function selectFolder(folderId) {
+  search.value = ''
   selectedFolder.value = folderId === '__none__'
     ? '__none__'
     : normalizeId(folderId)
@@ -1478,6 +1480,7 @@ function selectFolder(folderId) {
 }
 
 function selectCollection(collectionId) {
+  search.value = ''
   selectedCollection.value = normalizeId(collectionId)
   selectedFolder.value = null
   selectedCategory.value = 'all'
@@ -1756,6 +1759,14 @@ const sortedItems = computed(() => {
       return list.sort(compareName)
   }
 })
+
+const activeCategory = computed(() =>
+  normalizedSearchTerm.value
+    ? { id: 'search', label: t('nc_bitwarden', 'Global search'), icon: MagnifyIcon }
+    : categories.find(category =>
+    category.id === selectedCategory.value,
+  ) ?? categories[0],
+)
 
 const filtered = computed(() => {
   let list = sortedItems.value
@@ -2887,6 +2898,34 @@ watch(
 }
 
 @container warden (max-width: 760px) {
+  .bw-vault__categories {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem 0.5rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-main-background);
+  }
+
+  .bw-vault__categories > .bw-vault__section-heading {
+    display: none;
+  }
+
+  .bw-vault__categories[inert] {
+    opacity: 0.65;
+  }
+
+  .bw-vault__categories > .bw-category-select {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .bw-category-select__menu {
+    max-height: min(55dvh, 440px);
+    overflow-y: auto;
+  }
+
   .bw-vault__search-results {
     display: flex;
     width: auto;

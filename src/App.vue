@@ -184,7 +184,7 @@
             :advanced-mode="isAdvancedMode"
             :sort-mode="sortMode"
             :search-target="phoneLayout ? '#bw-vault-mobile-search' : ''"
-            :search-results-disabled="phoneLayout && showForm"
+            :search-results-disabled="phoneLayout && manualRefreshBlocked"
             @select="selectVaultItem"
             @logout="logout"
             @generate-password="showPasswordGenerator = true"
@@ -201,6 +201,19 @@
             @drop-folder="moveItemsToFolder"
             @drop-collection="addItemsToCollection"
           >
+            <template #navigationActions>
+              <button
+                type="button"
+                class="bw-phone-navigation"
+                :disabled="manualRefreshBlocked"
+                :title="compactPane === 'items' ? t('nc_bitwarden', 'Folders and collections') : t('nc_bitwarden', 'Back to items')"
+                @click="compactPane === 'items' ? showNavigationPane() : phoneNavigation.active ? phoneNavigation.back() : showItemsPane()"
+              >
+                <FolderOutlineIcon v-if="compactPane === 'items'" :size="18" />
+                <ChevronLeftIcon v-else :size="18" />
+                <span>{{ compactPane === 'items' ? t('nc_bitwarden', 'Folders') : t('nc_bitwarden', 'Back') }}</span>
+              </button>
+            </template>
             <template #searchActions>
               <button
                 type="button"
@@ -485,6 +498,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import LockOutlineIcon from 'vue-material-design-icons/LockOutline.vue'
 import RefreshIcon from 'vue-material-design-icons/Refresh.vue'
 import ChevronLeftIcon from 'vue-material-design-icons/ChevronLeft.vue'
+import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
+import { createPhoneNavigation } from './utils/phoneNavigation.js'
 import LoginForm from './components/LoginForm.vue'
 import VaultList from './components/VaultList.vue'
 import VaultItems from './components/VaultItems.vue'
@@ -661,6 +676,45 @@ const manualRefreshTitle = computed(() => {
 })
 
 const vaultProfile = ref({})
+
+function phoneFrame() {
+  return { pane: compactPane.value, itemId: selectedItem.value?.id ?? null,
+    overlay: showForm.value
+      ? 'edit'
+      : showChromeImport.value
+? 'import'
+      : showWardenSettings.value
+? 'settings'
+: showFolderDialog.value
+? 'folder'
+        : showCollectionDialog.value
+? 'collection'
+: showPasswordGenerator.value
+? 'generator'
+          : bulkActionMode.value ? 'bulk' : '' }
+}
+const phoneNavigation = createPhoneNavigation({
+  view: window,
+  read: phoneFrame,
+  blocked: () => Boolean(phoneFrame().overlay || manualRefreshBlocked.value),
+  onBlocked: () => alert(t('nc_bitwarden', 'Finish editing or close the open dialog before going back.')),
+  apply: frame => {
+    if (!isLoggedIn.value || !phoneLayout.value) return
+    selectedItem.value = frame.pane === 'main'
+      ? items.value.find(item => item.id === frame.itemId) ?? null
+      : null
+    compactPane.value = frame.pane === 'main' && !selectedItem.value ? 'items' : frame.pane
+    storeSelectedItemId(selectedItem.value?.id)
+  },
+})
+watch([phoneLayout, isLoggedIn, loading, () => vaultProfile.value.Id], () => {
+  if (!phoneLayout.value || !isLoggedIn.value) { phoneNavigation.stop(); return }
+  if (!loading.value && vaultProfile.value.Id && !phoneNavigation.active) {
+    if (!selectedItem.value && !showForm.value) compactPane.value = 'items'
+    phoneNavigation.start()
+  }
+}, { flush: 'post' })
+watch(() => phoneFrame(), frame => phoneNavigation.visit(frame), { flush: 'post' })
 const sessionAccountEmail = computed(() => (
   String(vaultProfile.value?.Email ?? '').trim()
 ))
@@ -1287,9 +1341,6 @@ async function loadVault(initialSync = null) {
       restoreSelectedItemPending.value = false
     }
 
-    visibleItems.value = [...items.value]
-    activeFilterLabel.value = t('nc_bitwarden', 'All items')
-
     console.info(
       `[nc_bitwarden] Vault geladen: ${items.value.length} Einträge, `
       + `${folders.value.length} Ordner, ${collections.value.length} Sammlungen`,
@@ -1413,6 +1464,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  phoneNavigation.dispose()
   lockZentralVault()
   window.removeEventListener(ZENTRAL_LOCK_EVENT, lockZentralVault)
   window.removeEventListener('missionleben-warden-resumed', resumeZentralVault)
@@ -3139,6 +3191,26 @@ function openEditForm(item) {
   cursor: wait;
 }
 
+.bw-phone-navigation {
+  display: inline-flex;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  background: var(--color-main-background);
+  color: var(--color-main-text);
+  cursor: pointer;
+}
+
+.bw-phone-navigation:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
 .bw-unlocked > .bw-layout {
   flex: 1;
   min-height: 0;
@@ -3393,7 +3465,7 @@ function openEditForm(item) {
   }
 
   .bw-layout__compact-back {
-    display: flex;
+    display: none;
   }
 }
 

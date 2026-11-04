@@ -6,7 +6,7 @@ import { compile } from '@vue/compiler-dom'
 import { parse } from '@vue/compiler-sfc'
 
 const template = parse(readFileSync(new URL('../src/components/VaultList.vue', import.meta.url), 'utf8'))
-  .descriptor.template.content.match(/<Teleport[\s\S]*?<\/Teleport>/u)[0]
+  .descriptor.template.content.match(/<Teleport[\s\S]*?<\/Teleport>/gu).join('\n')
 const render = Function('Vue', compile(template, { mode: 'function', prefixIdentifiers: true }).code)(Vue)
 
 // querySelector only sees the connected tree, just like document.querySelector.
@@ -41,9 +41,11 @@ function fixture() {
   const loggedIn = Vue.ref(false); const pane = Vue.ref('navigation'); const errors = []
   const icon = { render: () => Vue.h('svg') }
   const Search = {
-    components: { MagnifyIcon: icon, CloseIcon: icon, AccountOutlineIcon: icon, DomainIcon: icon, ChevronRightIcon: icon },
+    components: { MagnifyIcon: icon, CloseIcon: icon, AccountOutlineIcon: icon, DomainIcon: icon, ChevronRightIcon: icon, ChevronDownIcon: icon },
     setup: () => ({ searchTarget: '#bw-vault-mobile-search', search: 'Example', searchScope: 'both',
       normalizedSearchTerm: 'example', searchResultsDisabled: false, filtered: [{ id: 'synthetic' }],
+      activeCategory: { id: 'all', label: 'All items', icon }, visibleCategories: [], categoryMenu: Vue.ref(null),
+      selectedCategory: 'all', selectedFolder: null, selectedCollection: null, categoryCount: () => 1,
       showSearchResults() { pane.value = 'items' },
       t: (_, text, params = {}) => text.replace('{count}', params.count),
     }), render,
