@@ -663,6 +663,7 @@
         "Refresh vault": "Tresor aktualisieren",
         "Refreshing vault…": "Tresor wird aktualisiert …",
         "Finish editing before refreshing the vault.": "Schließe die Bearbeitung ab, bevor du den Tresor aktualisierst.",
+        "Finish editing before showing search results.": "Schließe die Bearbeitung ab, bevor du Suchtreffer anzeigst.",
         "The vault could not be refreshed.": "Der Tresor konnte nicht aktualisiert werden.",
         "A different vault account was returned. Your open vault was left unchanged. Sign in with the original account.": "Es wurde ein anderes Tresorkonto zurückgegeben. Der geöffnete Tresor blieb unverändert. Melde dich mit dem ursprünglichen Konto an.",
         "Continue viewing": "Weiter ansehen",

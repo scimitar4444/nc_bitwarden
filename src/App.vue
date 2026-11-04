@@ -1,5 +1,5 @@
 <template>
-  <div class="bw-app">
+  <div ref="appElement" class="bw-app">
     <div v-if="restoringSession" class="bw-session-restore">
       <NcLoadingIcon :size="48" />
       <p>{{ t('nc_bitwarden', 'Restoring vault session…') }}</p>
@@ -83,6 +83,8 @@
           </span>
         </button>
       </div>
+
+      <div id="bw-vault-mobile-search" class="bw-mobile-search" />
 
       <div
         v-if="showOrganizationNotice"
@@ -173,6 +175,8 @@
             "
             :advanced-mode="isAdvancedMode"
             :sort-mode="sortMode"
+            :search-target="phoneLayout ? '#bw-vault-mobile-search' : ''"
+            :search-results-disabled="phoneLayout && showForm"
             @select="selectVaultItem"
             @logout="logout"
             @generate-password="showPasswordGenerator = true"
@@ -188,7 +192,21 @@
             @delete-collection="deleteCollection"
             @drop-folder="moveItemsToFolder"
             @drop-collection="addItemsToCollection"
-          />
+          >
+            <template #searchActions>
+              <button
+                type="button"
+                class="bw-mobile-search__refresh"
+                :disabled="manualRefreshPending || loading || manualRefreshBlocked"
+                :title="manualRefreshTitle"
+                :aria-label="manualRefreshTitle"
+                @click="refreshVault"
+              >
+                <NcLoadingIcon v-if="manualRefreshPending || loading" :size="18" />
+                <RefreshIcon v-else :size="18" />
+              </button>
+            </template>
+          </VaultList>
         </aside>
 
         <!-- Mittlere Spalte: gefilterte Einträge -->
@@ -450,6 +468,7 @@ import {
   ref,
   watch,
 } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
@@ -509,6 +528,9 @@ function toPascal(o) {
 }
 
 const restoringSession = ref(true)
+const appElement = ref(null)
+const { width: appWidth } = useElementSize(appElement, { width: 1200, height: 0 })
+const phoneLayout = computed(() => appWidth.value > 0 && appWidth.value <= 760)
 const isLoggedIn = ref(false)
 const sessionExpired = ref(false)
 const showSessionRenewal = ref(false)
@@ -3078,6 +3100,37 @@ function openEditForm(item) {
   opacity: 0.65;
 }
 
+.bw-mobile-search {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.bw-mobile-search__refresh {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background: transparent;
+  color: var(--color-main-text);
+  cursor: pointer;
+}
+
+.bw-mobile-search__refresh:hover,
+.bw-mobile-search__refresh:focus-visible {
+  background: var(--color-background-hover);
+}
+
+.bw-mobile-search__refresh:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .bw-unlocked > .bw-layout {
   flex: 1;
   min-height: 0;
@@ -3270,13 +3323,11 @@ function openEditForm(item) {
 
 @container warden (max-width: 760px) {
   .bw-interface-mode {
-    justify-content: flex-start;
-    gap: 0.45rem;
-    padding: 0.45rem 0.6rem;
+    display: none;
   }
 
-  .bw-interface-mode__label {
-    margin-right: auto;
+  .bw-mobile-search {
+    display: block;
   }
 
   .bw-organization-notice {

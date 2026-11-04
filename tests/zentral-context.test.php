@@ -189,8 +189,10 @@ namespace {
 			\OCP\Util::$scripts = \OCP\Util::$styles = [];
 			$controller = new \OCA\NcBitwarden\Controller\PageController(new Request($nonce, $agent), $c, $user);
 			$controller->index();
-			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-5fbffd91a2f3' : 'nc_bitwarden-web-5fbffd91a2f3';
-			check(\OCP\Util::$scripts === [$expected] && \OCP\Util::$styles === [$expected], 'Wrong entry selection');
+			$family = $pilot ? 'zentral-pilot' : 'web';
+			check(count(\OCP\Util::$scripts) === 1
+				&& preg_match('/^nc_bitwarden-' . $family . '-[0-9a-f]{12}$/D', \OCP\Util::$scripts[0]) === 1
+				&& \OCP\Util::$styles === \OCP\Util::$scripts, 'Wrong immutable entry selection');
 		});
 	}
 	foreach ([null, [], '', str_repeat('A', 42), str_repeat('A', 44), str_repeat('A', 42) . 'B', $nonce . '='] as $bad) {

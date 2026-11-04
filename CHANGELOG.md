@@ -42,6 +42,9 @@ All notable changes to Warden are documented in this file.
 
 ### Added
 
+- Keep the global search visible above every phone pane and remove the phone
+  view-mode toolbar; retain refresh as a compact search action and preserve drafts
+
 - Import Chrome CSV password exports directly in Warden into the personal vault
 - Browser-only UTF-8 CSV processing with BOM, quoted commas, escaped quotes and
   multiline fields; bounded to 5 MiB, 5,000 records and 100,000 characters per field

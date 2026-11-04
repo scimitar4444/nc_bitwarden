@@ -1,112 +1,118 @@
 <template>
   <div class="bw-vault">
-    <!-- Hauptsuche mit Tresorbereich und Löschknopf -->
-    <div class="bw-vault__search">
-      <label
-        for="bw-vault-global-search"
-        class="bw-vault__global-search-label"
-      >
-        {{ t('nc_bitwarden', 'Global search') }}
-      </label>
-
-      <div class="bw-vault__main-search">
-        <MagnifyIcon
-          :size="18"
-          class="bw-vault__global-search-icon"
-        />
-
-        <input
-          id="bw-vault-global-search"
-          v-model="search"
-          type="text"
-          :placeholder="t('nc_bitwarden', 'Search all vault items…')"
-          autocomplete="off"
-          @keydown.enter.prevent="showSearchResults"
-        >
-
-        <button
-          v-if="search"
-          type="button"
-          class="bw-vault__search-clear"
-          :title="t('nc_bitwarden', 'Clear search')"
-          :aria-label="t('nc_bitwarden', 'Clear search')"
-          @click="search = ''"
-        >
-          <CloseIcon :size="17" />
-        </button>
-
-        <div
-          class="bw-vault__scope-switch"
-          role="group"
-          :aria-label="t('nc_bitwarden', 'Search scope')"
-        >
-          <button
-            type="button"
-            class="bw-vault__scope-button"
-            :class="{
-              'bw-vault__scope-button--active':
-                searchScope === 'personal',
-            }"
-            :title="t('nc_bitwarden', 'Personal vault')"
-            :aria-label="t('nc_bitwarden', 'Personal vault')"
-            :aria-pressed="searchScope === 'personal'"
-            @click="searchScope = 'personal'"
+    <Teleport :to="searchTarget || 'body'" :disabled="!searchTarget">
+      <!-- Hauptsuche mit Tresorbereich und Löschknopf -->
+      <div class="bw-vault__search">
+        <div class="bw-vault__search-heading">
+          <label
+            for="bw-vault-global-search"
+            class="bw-vault__global-search-label"
           >
-            <AccountOutlineIcon :size="18" />
-          </button>
-
+            {{ t('nc_bitwarden', 'Global search') }}
+          </label>
           <button
+            v-if="normalizedSearchTerm"
             type="button"
-            class="bw-vault__scope-button"
-            :class="{
-              'bw-vault__scope-button--active':
-                searchScope === 'organization',
-            }"
-            :title="t('nc_bitwarden', 'Organization')"
-            :aria-label="t('nc_bitwarden', 'Organization')"
-            :aria-pressed="searchScope === 'organization'"
-            @click="searchScope = 'organization'"
+            class="bw-vault__search-results"
+            :aria-label="t('nc_bitwarden', 'Show results: {count}', { count: filtered.length })"
+            :disabled="searchResultsDisabled"
+            :title="searchResultsDisabled ? t('nc_bitwarden', 'Finish editing before showing search results.') : undefined"
+            @click="showSearchResults"
           >
-            <DomainIcon :size="18" />
-          </button>
-
-          <button
-            type="button"
-            class="bw-vault__scope-button"
-            :class="{
-              'bw-vault__scope-button--active':
-                searchScope === 'both',
-            }"
-            :title="t('nc_bitwarden', 'Personal and organization vaults')"
-            :aria-label="t('nc_bitwarden', 'Personal and organization vaults')"
-            :aria-pressed="searchScope === 'both'"
-            @click="searchScope = 'both'"
-          >
-            <span class="bw-vault__scope-both">
-              <AccountOutlineIcon :size="14" />
-              <DomainIcon :size="14" />
+            <span>
+              {{ t(
+                'nc_bitwarden',
+                'Results: {count}',
+                { count: filtered.length },
+              ) }}
             </span>
+            <ChevronRightIcon :size="18" />
           </button>
+          <slot v-if="searchTarget" name="searchActions" />
+        </div>
+
+        <div class="bw-vault__main-search">
+          <MagnifyIcon
+            :size="18"
+            class="bw-vault__global-search-icon"
+          />
+
+          <input
+            id="bw-vault-global-search"
+            v-model="search"
+            type="text"
+            :placeholder="t('nc_bitwarden', 'Search all vault items…')"
+            autocomplete="off"
+            @keydown.enter.prevent="showSearchResults"
+          >
+
+          <button
+            v-if="search"
+            type="button"
+            class="bw-vault__search-clear"
+            :title="t('nc_bitwarden', 'Clear search')"
+            :aria-label="t('nc_bitwarden', 'Clear search')"
+            @click="search = ''"
+          >
+            <CloseIcon :size="17" />
+          </button>
+
+          <div
+            class="bw-vault__scope-switch"
+            role="group"
+            :aria-label="t('nc_bitwarden', 'Search scope')"
+          >
+            <button
+              type="button"
+              class="bw-vault__scope-button"
+              :class="{
+                'bw-vault__scope-button--active':
+                  searchScope === 'personal',
+              }"
+              :title="t('nc_bitwarden', 'Personal vault')"
+              :aria-label="t('nc_bitwarden', 'Personal vault')"
+              :aria-pressed="searchScope === 'personal'"
+              @click="searchScope = 'personal'"
+            >
+              <AccountOutlineIcon :size="18" />
+            </button>
+
+            <button
+              type="button"
+              class="bw-vault__scope-button"
+              :class="{
+                'bw-vault__scope-button--active':
+                  searchScope === 'organization',
+              }"
+              :title="t('nc_bitwarden', 'Organization')"
+              :aria-label="t('nc_bitwarden', 'Organization')"
+              :aria-pressed="searchScope === 'organization'"
+              @click="searchScope = 'organization'"
+            >
+              <DomainIcon :size="18" />
+            </button>
+
+            <button
+              type="button"
+              class="bw-vault__scope-button"
+              :class="{
+                'bw-vault__scope-button--active':
+                  searchScope === 'both',
+              }"
+              :title="t('nc_bitwarden', 'Personal and organization vaults')"
+              :aria-label="t('nc_bitwarden', 'Personal and organization vaults')"
+              :aria-pressed="searchScope === 'both'"
+              @click="searchScope = 'both'"
+            >
+              <span class="bw-vault__scope-both">
+                <AccountOutlineIcon :size="14" />
+                <DomainIcon :size="14" />
+              </span>
+            </button>
+          </div>
         </div>
       </div>
-
-      <button
-        v-if="normalizedSearchTerm"
-        type="button"
-        class="bw-vault__search-results"
-        @click="showSearchResults"
-      >
-        <MagnifyIcon :size="18" />
-        <span>
-          {{ t(
-            'nc_bitwarden',
-            'Show results: {count}',
-            { count: filtered.length },
-          ) }}
-        </span>
-        <ChevronRightIcon :size="18" />
-      </button>
-    </div>
+    </Teleport>
 
     <div class="bw-vault__navigation">
       <!-- Kompakter Kategorienfilter -->
@@ -642,6 +648,14 @@ import {
 } from '../utils/vaultSearch.js'
 
 const props = defineProps({
+  searchTarget: {
+    type: String,
+    default: '',
+  },
+  searchResultsDisabled: {
+    type: Boolean,
+    default: false,
+  },
   items: {
     type: Array,
     default: () => [],
@@ -1680,7 +1694,7 @@ const searchIndex = computed(() =>
 )
 
 function showSearchResults() {
-  if (!normalizedSearchTerm.value) {
+  if (!normalizedSearchTerm.value || props.searchResultsDisabled) {
     return
   }
 
@@ -2205,6 +2219,18 @@ watch(
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.bw-vault__search-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.bw-vault__search-results:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .bw-vault__main-search {
@@ -2856,18 +2882,20 @@ watch(
 @container warden (max-width: 760px) {
   .bw-vault__search-results {
     display: flex;
-    width: 100%;
-    min-height: 40px;
+    width: auto;
+    min-height: 32px;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    gap: 0.45rem;
-    margin-top: 0.45rem;
-    padding: 0.4rem 0.65rem;
+    gap: 0.3rem;
+    margin: 0 0 0 auto;
+    padding: 0.2rem 0.4rem;
     border: 1px solid var(--color-primary-element);
     border-radius: var(--border-radius);
     background: var(--color-primary-element-light);
     color: var(--color-main-text);
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
   }
 
