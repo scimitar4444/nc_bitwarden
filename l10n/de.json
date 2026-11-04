@@ -1,5 +1,18 @@
 {
     "translations": {
+        "Update Zentral to use Warden": "Aktualisiere Zentral, um Warden zu nutzen",
+        "Warden on your phone needs Zentral version %s or newer.": "Für Warden auf dem Handy brauchst du Zentral ab Version %s.",
+        "Install the current app update. Then open Zentral and choose Warden again.": "Installiere das aktuelle App-Update. Öffne danach Zentral und wähle Warden erneut.",
+        "Download update": "Update herunterladen",
+        "The app update is being prepared. Please try again later.": "Das App-Update wird gerade vorbereitet. Bitte versuche es später erneut.",
+        "Your vault and existing phone connection are kept.": "Dein Tresor und eine bestehende Handyverbindung bleiben erhalten.",
+        "Use Warden on a personally assigned employee phone": "Warden auf einem persönlich zugeordneten Mitarbeiterhandy nutzen",
+        "The Warden phone connection is intended for personally assigned employee phones.": "Die Warden-Handyverbindung ist für persönlich zugeordnete Mitarbeiterhandys vorgesehen.",
+        "This app registration is not recognized as a personal employee phone. Contact IT if that is unexpected.": "Diese App-Registrierung wird nicht als persönliches Mitarbeiterhandy erkannt. Wenn du das nicht erwartest, wende dich an die IT.",
+        "Warden phone access is not available": "Warden-Handyzugriff ist noch nicht verfügbar",
+        "Warden phone access has not been enabled for this app. Please contact IT.": "Der Warden-Handyzugriff ist für diese App noch nicht freigegeben. Bitte wende dich an die IT.",
+        "Warden cannot use this app connection": "Warden kann diese App-Verbindung nicht verwenden",
+        "This app or its Android WebView does not provide the required Warden connection. Contact IT for help.": "Diese App oder ihre Android-WebView stellt die benötigte Warden-Verbindung nicht bereit. Bitte wende dich an die IT.",
         "Folders and collections": "Ordner und Sammlungen",
         "Back": "Zurück",
         "Search in trash": "Suche im Papierkorb",

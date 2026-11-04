@@ -78,6 +78,7 @@ namespace {
 	require __DIR__ . '/../lib/Service/SsoAccountStateDetector.php';
 	require __DIR__ . '/../lib/Service/SsoService.php';
 	require __DIR__ . '/../lib/Service/ZentralUnlockContextService.php';
+	require __DIR__ . '/../lib/Service/ZentralNativeClient.php';
 	require __DIR__ . '/../lib/Service/ZentralSsoRelayService.php';
 	require __DIR__ . '/../lib/Controller/SsoController.php';
 	require __DIR__ . '/../lib/Controller/SsoRelayController.php';
@@ -452,7 +453,7 @@ namespace {
 		}
 	});
 	run('ordinary browser keeps existing internal SSO, old native fails closed', function () {
-		foreach ([['Mozilla/5.0', null, 200], [str_replace(' MissionLebenWardenRelay/1', '', AGENT), null, 403], [AGENT, null, 400], [AGENT, 1, 200]] as [$agent,$version,$status]) {
+		foreach ([['Mozilla/5.0', null, 200], ['Mozilla/5.0 MissionLebenPortal/0.25.3 MissionLebenMode/personal', null, 403], [str_replace(' MissionLebenWardenRelay/1', '', AGENT), null, 403], [AGENT, null, 400], [AGENT, 1, 200]] as [$agent,$version,$status]) {
 			[$r,,,,$h,$sso] = fixture();
 			$controller = new \OCA\NcBitwarden\Controller\SsoController('nc_bitwarden', new RelayRequest($agent, $version), $sso, new RelayUrlGenerator(), new RelayLogger(), 'nc-staff', $r);
 			$response = $controller->start();

@@ -33,7 +33,11 @@ namespace OCP\AppFramework {
 
 namespace OCP\AppFramework\Http {
 	class TemplateResponse {
-		public function __construct(string $app, string $template) {
+		public array $headers = [];
+		public function __construct(string $app, public string $template, public array $params = []) {
+		}
+		public function addHeader(string $name, string $value): void {
+			$this->headers[$name] = $value;
 		}
 	}
 	class JSONResponse {
@@ -84,6 +88,7 @@ namespace OCA\NcBitwarden\Service {
 
 namespace {
 	require __DIR__ . '/../lib/Service/ZentralUnlockContextService.php';
+	require __DIR__ . '/../lib/Service/ZentralNativeClient.php';
 	require __DIR__ . '/../lib/Controller/ZentralUnlockController.php';
 	require __DIR__ . '/../lib/AppInfo/AppConstants.php';
 	require __DIR__ . '/../lib/Controller/PageController.php';
@@ -176,19 +181,26 @@ namespace {
 	$pilotAgent = 'Mozilla/5.0 MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/personal';
 	foreach ([
 		['nc-staff', 'yes', $pilotAgent, true],
-		['nc-staff', 'no', $pilotAgent, false],
-		['nc-unlisted', 'yes', $pilotAgent, false],
-		[null, 'yes', $pilotAgent, false],
+		['nc-staff', 'no', $pilotAgent, 'unavailable'],
+		['nc-unlisted', 'yes', $pilotAgent, 'unavailable'],
+		[null, 'yes', $pilotAgent, 'unavailable'],
 		['nc-staff', 'yes', 'Mozilla/5.0 Chrome/130.0', false],
-		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3 MissionLebenMode/personal', false],
-		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/shared', false],
+		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3 MissionLebenMode/personal', 'update'],
+		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/shared', 'unsupported'],
 	] as [$user,$flag,$agent,$pilot]) {
 		runCase('pilot assets retain scope with a separate normal settings entry', function () use ($nonce, $user, $flag, $agent, $pilot) {
 			$c = new Config();
 			$c->flag = $flag;
 			\OCP\Util::$scripts = \OCP\Util::$styles = [];
 			$controller = new \OCA\NcBitwarden\Controller\PageController(new Request($nonce, $agent), $c, $user);
-			$controller->index();
+			$response = $controller->index();
+			if (is_string($pilot)) {
+				check($response->template === 'native-update' && $response->params['reason'] === $pilot, 'Wrong native notice');
+				check($response->headers['Cache-Control'] === 'no-store', 'No cached update gate');
+				check(\OCP\Util::$scripts === [] && \OCP\Util::$styles === ['nc_bitwarden-native-update'], 'Native notice must not start vault/login JS');
+				check($response->params['downloadUrl'] === null, 'No premature download');
+				return;
+			}
 			$family = $pilot ? 'zentral-pilot' : 'web';
 			check(count(\OCP\Util::$scripts) === 1
 				&& preg_match('/^nc_bitwarden-' . $family . '-[0-9a-f]{12}$/D', \OCP\Util::$scripts[0]) === 1

@@ -4,6 +4,7 @@ namespace OCA\NcBitwarden\Controller;
 
 use OCA\NcBitwarden\AppInfo\AppConstants;
 use OCA\NcBitwarden\Service\ZentralUnlockContextService;
+use OCA\NcBitwarden\Service\ZentralNativeClient;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -26,10 +27,22 @@ final class PageController extends Controller {
 	public function index(): TemplateResponse {
 		$entry = 'nc_bitwarden-web-26de57b4a355';
 		$userAgent = $this->request->getHeader('User-Agent');
-		// The UA selects assets only; the context API independently checks scope.
-		if (ZentralUnlockContextService::isUserEnabled($this->config, $this->userId ?? '')
-			&& preg_match('~(?:^|\s)MissionLebenPortal/[0-9]+\.[0-9]+\.[0-9]+-warden-prototype(?:\s|$)~', $userAgent)
-			&& preg_match('~(?:^|\s)MissionLebenMode/personal(?:\s|$)~', $userAgent)) {
+		// Markers select presentation, never account rights or native key access.
+		if (ZentralNativeClient::isApp($userAgent)) {
+			$reason = ZentralNativeClient::notice($userAgent);
+			$enabled = ZentralNativeClient::isPilot($userAgent)
+				&& ZentralUnlockContextService::isUserEnabled($this->config, $this->userId ?? '');
+			if ($reason !== null || !$enabled) {
+				Util::addStyle(AppConstants::APP_ID, 'nc_bitwarden-native-update');
+				$response = new TemplateResponse(AppConstants::APP_ID, 'native-update', [
+					'reason' => $reason ?? 'unavailable',
+					'minimumVersion' => ZentralNativeClient::MIN_VERSION,
+					'downloadUrl' => $reason === 'update' ? ZentralNativeClient::downloadUrl($this->config) : null,
+				]);
+				$response->addHeader('Cache-Control', 'no-store');
+				$response->addHeader('Pragma', 'no-cache');
+				return $response;
+			}
 			$entry = 'nc_bitwarden-zentral-pilot-26de57b4a355';
 		}
 		Util::addScript(AppConstants::APP_ID, $entry);

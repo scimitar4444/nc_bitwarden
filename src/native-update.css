@@ -1,0 +1,25 @@
+.bw-native-update {
+  max-width: 560px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  color: var(--color-main-text);
+  background: var(--color-main-background);
+}
+
+.bw-native-update h1 {
+  margin-bottom: 1rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.bw-native-update p {
+  margin: 1rem 0;
+  line-height: 1.5;
+}
+
+.bw-native-update .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+}

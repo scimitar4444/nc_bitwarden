@@ -6,6 +6,7 @@ namespace OCA\NcBitwarden\Controller;
 
 use OCA\NcBitwarden\Service\SsoService;
 use OCA\NcBitwarden\Service\ZentralSsoRelayService;
+use OCA\NcBitwarden\Service\ZentralNativeClient;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -35,7 +36,7 @@ final class SsoController extends Controller {
 	public function start(): JSONResponse {
 		$agent = $this->request->getHeader('User-Agent');
 		$version = $this->request->getParam('ssoRelayVersion');
-		if (ZentralSsoRelayService::isPrototypeClient($agent)
+		if (ZentralNativeClient::isApp($agent)
 			|| str_contains($agent, 'MissionLebenWardenRelay/') || $version !== null) {
 			try {
 				$response = new JSONResponse([
