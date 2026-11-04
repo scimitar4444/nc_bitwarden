@@ -9,8 +9,8 @@ use OCP\Util;
 
 final class Personal implements ISettings {
 	public function getForm(): TemplateResponse {
-		Util::addScript(AppConstants::APP_ID, 'nc_bitwarden-settings');
-		Util::addStyle(AppConstants::APP_ID, 'nc_bitwarden-settings');
+		Util::addScript(AppConstants::APP_ID, AppConstants::SETTINGS_ENTRY);
+		Util::addStyle(AppConstants::APP_ID, AppConstants::SETTINGS_ENTRY);
 		return new TemplateResponse(AppConstants::APP_ID, 'settings');
 	}
 	public function getSection(): string {

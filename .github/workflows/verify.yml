@@ -41,6 +41,9 @@ jobs:
       - name: Run tests, lint, preflight, and production build
         run: npm run verify
 
+      - name: Verify installable web and native package
+        run: npm run build:release
+
   php-syntax:
     name: PHP ${{ matrix.php-version }} syntax
     runs-on: ubuntu-latest

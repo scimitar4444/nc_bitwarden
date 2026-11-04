@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 APP_ID = "nc_bitwarden"
 
 IGNORED_DIRECTORIES = {
+    "build",
     ".git",
     "node_modules",
     "vendor",

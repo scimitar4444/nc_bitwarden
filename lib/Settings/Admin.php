@@ -11,11 +11,11 @@ final class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		Util::addScript(
 			AppConstants::APP_ID,
-			'nc_bitwarden-admin-settings',
+			AppConstants::ADMIN_ENTRY,
 		);
 		Util::addStyle(
 			AppConstants::APP_ID,
-			'nc_bitwarden-admin-settings',
+			AppConstants::ADMIN_ENTRY,
 		);
 
 		return new TemplateResponse(

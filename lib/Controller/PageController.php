@@ -25,7 +25,7 @@ final class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
-		$entry = 'nc_bitwarden-web-26de57b4a355';
+		$entry = AppConstants::WEB_ENTRY;
 		$userAgent = $this->request->getHeader('User-Agent');
 		// Markers select presentation, never account rights or native key access.
 		if (ZentralNativeClient::isApp($userAgent)) {
@@ -34,7 +34,7 @@ final class PageController extends Controller {
 				? ZentralUnlockContextService::isPilotUserEnabled($this->config, $this->userId ?? '')
 				: ZentralUnlockContextService::isReleaseEnabled($this->config) && ($this->userId ?? '') !== '';
 			if ($reason !== null || !$enabled) {
-				Util::addStyle(AppConstants::APP_ID, 'nc_bitwarden-native-update');
+				Util::addStyle(AppConstants::APP_ID, AppConstants::NATIVE_UPDATE_ENTRY);
 				$response = new TemplateResponse(AppConstants::APP_ID, 'native-update', [
 					'reason' => $reason ?? 'unavailable',
 					'minimumVersion' => ZentralNativeClient::MIN_VERSION,
@@ -44,7 +44,7 @@ final class PageController extends Controller {
 				$response->addHeader('Pragma', 'no-cache');
 				return $response;
 			}
-			$entry = 'nc_bitwarden-zentral-pilot-26de57b4a355';
+			$entry = AppConstants::NATIVE_ENTRY;
 		}
 		Util::addScript(AppConstants::APP_ID, $entry);
 		Util::addStyle(AppConstants::APP_ID, $entry);

@@ -2,8 +2,9 @@
 
 > Native Bitwarden and Vaultwarden integration for Nextcloud
 
-> Development branch: **2.8.0 (unreleased)** adds direct Chrome CSV import.
-> The latest published installation package remains 2.7.2 until release approval.
+> Development **2.8.0 (unreleased)** adds Chrome CSV import, persistent phone
+> navigation and optional personal-phone access through Zentral 0.26.0 or newer.
+> The latest public Nextcloud installation package remains 2.7.2.
 
 ![Version](https://img.shields.io/badge/Version-2.7.2-blue)
 ![Nextcloud](https://img.shields.io/badge/Nextcloud-31--35-0082C9?logo=nextcloud&logoColor=white)
@@ -24,12 +25,13 @@ decrypted vault contents are not sent to Nextcloud.
 
 Warden is an independent integration and is not an official Bitwarden client.
 
-## Direct Chrome CSV import (2.8.0 development)
+## Direct Chrome CSV import
 
-In an unlocked Warden vault, select **Import** in the top toolbar, choose the
+In an unlocked Warden vault, open **Settings → Import → Open import**, choose the
 original Chrome CSV file, review the password-free preview and select
-**Import into personal vault**. In German: **Warden → Import → CSV-Datei auswählen →
-Importvorschau prüfen → In persönlichen Tresor importieren**.
+**Import into personal vault**. On a phone, settings are the gear beside the
+category selector. In German: **Warden → Einstellungen → Import öffnen →
+CSV-Datei auswählen → Importvorschau prüfen → In persönlichen Tresor importieren**.
 
 The CSV is parsed locally and is never uploaded. Warden sends only encrypted
 login entries through its existing authenticated provider API. The first
@@ -53,23 +55,45 @@ Keep exported CSV files on the personal U: drive only as long as needed, never
 send them by email, and delete unencrypted copies after validating the result.
 
 Warden reloads saved entries. Synchronize the same account in the Bitwarden
-extension to see them there. A real authenticated pilot and Chrome extension
-sync/autofill test are still required before production deployment; local
-synthetic tests do not establish that acceptance.
+extension to see them there. Validate the imported entries before deleting the
+CSV. Automated tests use synthetic credentials and do not establish behavior
+for every website or browser-extension autofill configuration.
 
-## What's new in the published 2.7.2 release
+## Prepared for 2.8.0
 
-Warden 2.7.2 restores item saving with Vaultwarden 1.37.4 by including the
-required `encryptedFor` account identifier in full cipher requests.
+- Import Chrome CSV passwords through Warden settings, with a preview and explicit confirmation.
+- Keep phone search, categories, settings and a visible Back control reachable while navigating the vault.
+- Read long entry names without action buttons taking their space; narrow detail panes put actions below the title.
+- Connect an eligible personal phone once through Zentral, with independent native identity, device and application-access checks.
+- Show older Zentral apps a clear update page before Warden login starts. Unsupported phone profiles and WebView capabilities have separate explanations.
+- Load the German catalog from the current vault build so cached older translations cannot leave new controls in English.
 
-- Personal and organization items, inline notes and ownership transfers use
-  the ID from the loaded Vaultwarden profile
-- Organization ownership and encryption keys remain separate from the account
-  identifier
-- Missing account identities stop saving with a clear message while keeping
-  unsaved changes available
+The installable archive includes all web and native production assets. It needs no npm build on the Nextcloud server.
+For the complete list, see `CHANGELOG.md`.
 
-For the complete list of changes, see `CHANGELOG.md`.
+## Optional Zentral phone access
+
+Browser and desktop access remain available without the Android app. The optional
+native integration requires Zentral **0.26.0 / build 111** or newer, a compatible
+WebView and a personally assigned employee-phone registration. App version and
+profile markers select presentation only; they never grant account access.
+Native key release retains the personal profile, secure device/session binding,
+provider/account/key checks and both current application-access grants. Shared
+accounts keep their existing browser rights and do not gain a personal native key.
+
+The native context and relay are disabled by default on the Nextcloud server.
+For the matching Mission Leben deployment, an administrator can enable the
+existing authorized-user feature with `zentral_unlock_enabled=yes` and
+`zentral_sso_relay_enabled=yes` in Warden app configuration. This creates no IAM
+role or group and does not replace SSO ownership checks. The existing prototype
+flag and explicit UID list remain separate for the old controlled test client.
+
+Older app versions show a server-rendered update notice without starting a vault
+login. An update link is shown only if `zentral_update_download_enabled=yes` and
+`zentral_update_download_url` equals the fixed, publicly verified 0.26.0 APK URL.
+Unsupported current phone profiles or WebViews get an explanation instead of a
+repeated update prompt. Native deployment details are in
+`docs/zentral-sso-relay-protocol.md` and `docs/zentral-startup-resume.md`.
 
 ## Supported providers
 
@@ -413,12 +437,15 @@ git clone \
 cd nc_bitwarden
 
 npm ci
-npm run build
+npm run build:release
 
 sudo -u www-data php /var/www/html/occ app:enable nc_bitwarden
 ```
 
-The generated `js/` and `css/` directories are required for operation.
+The release build produces both separate web/native asset sets and the installable
+`build/nc_bitwarden-2.8.0.tar.gz`, checksum and file manifest. The generated `js/`
+and `css/` directories are required for operation. `npm run build` alone is a
+development build; use `npm run build:release` for installation.
 
 ## Upgrade
 
@@ -429,7 +456,7 @@ when installing from source:
 cd /var/www/html/custom_apps/nc_bitwarden
 
 npm ci
-npm run build
+npm run build:release
 ```
 
 Then run the Nextcloud upgrade process:
@@ -568,7 +595,7 @@ npm run lint
 Create a production build:
 
 ```bash
-npm run build
+npm run build:release
 ```
 
 ### Main directories
@@ -610,7 +637,7 @@ Before publishing a release:
 
 ```bash
 npm run lint
-npm run build
+npm run build:release
 
 find appinfo lib \
   -type f \

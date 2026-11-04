@@ -5,6 +5,7 @@
 # Erzeugte Frontend-Dateien
 /css/
 /js/
+/build/
 # Lokale Sicherungsdateien
 *.bak
 *.pre-*

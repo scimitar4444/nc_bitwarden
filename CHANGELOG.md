@@ -4,7 +4,7 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
-### Experimental — controlled personal-device pilot
+### Personal-phone access through Zentral
 
 - Optional personal-phone vault unlock through Mission Leben Zentral after
   normal SSO and an explicit initial master-password/device connection
@@ -14,16 +14,16 @@ All notable changes to Warden are documented in this file.
   additional per-open biometric prompt or change to existing WebAuthn-PRF setup
 - Strict main-frame message validation, encrypted-profile key authentication,
   memory-only native unlock, lifecycle cancellation and stale-sync rejection
-- Disabled by default in both builds and server configuration; the initial unlock
-  pilot was separately enabled for one account, with handset acceptance pending
-- Prepare a private-provider SSO relay locally for the personal-phone pilot:
+- Separate web/native production assets and an explicit server feature gate;
+  keep the older prototype client restricted to its original pilot UID list
+- Add a private-provider SSO relay for compatible personal-phone clients:
   server-held Vaultwarden binding cookie, fixed Authentik authorization and a
   one-use session/user/provider/state-bound callback; no public Vaultwarden service
 - Require explicit native relay capability, keep app retries in the same tab,
   and serve a separate new pilot entry while retaining existing immutable assets
 - Confirm native reauthentication before discarding unsaved changes; cancellation
   preserves the current page and duplicate clicks cannot start overlapping flows
-- Gate the relay behind explicit pilot activation; ordinary internal browser SSO,
+- Gate the relay behind explicit server activation; ordinary internal browser SSO,
   PKCE/token checks, TOTP, onboarding and PRF unlock remain supported
 - Move personal-phone connection controls into the security section of Warden
   settings, without a persistent connection banner above the vault
@@ -36,12 +36,16 @@ All notable changes to Warden are documented in this file.
   context, without caching completed responses or changing authentication checks
 - Show progress during initial configuration and automatic unlock instead of
   briefly displaying classic/TOTP/master-password forms before they are needed
-- Add a separately disabled startup-resume pilot for a compatible personal app
+- Support startup resume for a compatible personal app
   that freshly verifies both application grants before native key release;
   retain full SSO for existing clients, failed proofs and account initialization
 
 ### Added
 
+- Give long entry names full width and wrapping in narrow detail panes, with
+  action buttons on their own row below the title
+- Ship a reproducible installable archive with complete web/native asset graphs,
+  versioned entry filenames, a checksum and an exact file manifest
 - Show a server-rendered update notice for older Zentral apps before any Warden
   login starts; distinguish unsupported phone profiles and WebView capabilities
 - Register the German catalog bundled with each frontend build before mounting,
@@ -82,8 +86,9 @@ All notable changes to Warden are documented in this file.
 
 - Synthetic parser, encryption, duplicate, account-binding and partial-failure
   regression coverage; no real user credentials in test data
-- Not deployed or released. Authenticated production pilot and real Chrome
-  extension synchronization/autofill acceptance remain required
+- The existing controlled personal-phone connection was tested by the user,
+  including disconnect/reconnect. A complete first-user or two-phone test and
+  every Chrome extension/site combination are not claimed by that result
 
 ## 2.7.2 - 2026-10-25
 

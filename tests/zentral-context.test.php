@@ -237,13 +237,13 @@ namespace {
 			if (is_string($pilot)) {
 				check($response->template === 'native-update' && $response->params['reason'] === $pilot, 'Wrong native notice');
 				check($response->headers['Cache-Control'] === 'no-store', 'No cached update gate');
-				check(\OCP\Util::$scripts === [] && \OCP\Util::$styles === ['nc_bitwarden-native-update'], 'Native notice must not start vault/login JS');
+				check(\OCP\Util::$scripts === [] && \OCP\Util::$styles === [\OCA\NcBitwarden\AppInfo\AppConstants::NATIVE_UPDATE_ENTRY], 'Native notice must not start vault/login JS');
 				check($response->params['downloadUrl'] === null, 'No premature download');
 				return;
 			}
-			$family = $pilot ? 'zentral-pilot' : 'web';
+			$expected = $pilot ? \OCA\NcBitwarden\AppInfo\AppConstants::NATIVE_ENTRY : \OCA\NcBitwarden\AppInfo\AppConstants::WEB_ENTRY;
 			check(count(\OCP\Util::$scripts) === 1
-				&& preg_match('/^nc_bitwarden-' . $family . '-[0-9a-f]{12}$/D', \OCP\Util::$scripts[0]) === 1
+				&& \OCP\Util::$scripts[0] === $expected
 				&& \OCP\Util::$styles === \OCP\Util::$scripts, 'Wrong immutable entry selection');
 		});
 	}
