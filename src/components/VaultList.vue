@@ -1,6 +1,6 @@
 <template>
   <div class="bw-vault">
-    <Teleport :to="searchTarget || 'body'" :disabled="!searchTarget">
+    <Teleport defer :to="searchTarget || 'body'" :disabled="!searchTarget">
       <!-- Hauptsuche mit Tresorbereich und Löschknopf -->
       <div class="bw-vault__search">
         <div class="bw-vault__search-heading">

@@ -44,6 +44,8 @@ All notable changes to Warden are documented in this file.
 
 - Keep the global search visible above every phone pane and remove the phone
   view-mode toolbar; retain refresh as a compact search action and preserve drafts
+- Defer mobile search mounting until the asynchronously opened vault is attached,
+  including a regression for locked startup and repeated lock/login cycles
 
 - Import Chrome CSV password exports directly in Warden into the personal vault
 - Browser-only UTF-8 CSV processing with BOM, quoted commas, escaped quotes and
