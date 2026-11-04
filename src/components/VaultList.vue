@@ -148,6 +148,7 @@
             >
               <component
                 :is="activeCategory.icon"
+                v-if="!searchTarget"
                 :size="18"
                 class="bw-category-select__icon"
               />
@@ -156,7 +157,7 @@
                 {{ activeCategory.label }}
               </span>
 
-              <span class="bw-folder__count">
+              <span v-if="!searchTarget" class="bw-folder__count">
                 {{ filtered.length }}
               </span>
 
@@ -2943,6 +2944,7 @@ watch(
   .bw-vault__categories > .bw-category-select {
     min-width: 0;
     flex: 1 1 auto;
+    margin: 0;
   }
 
   .bw-category-select__menu {
