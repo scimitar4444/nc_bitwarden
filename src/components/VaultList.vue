@@ -19,14 +19,17 @@
             :title="searchResultsDisabled ? t('nc_bitwarden', 'Finish editing before showing search results.') : undefined"
             @click="showSearchResults"
           >
-            <span>
+            <span class="bw-vault__search-results-label">
               {{ t(
                 'nc_bitwarden',
                 'Results: {count}',
                 { count: filtered.length },
               ) }}
             </span>
-            <ChevronRightIcon :size="18" />
+            <ChevronRightIcon
+              class="bw-vault__search-results-arrow"
+              :size="18"
+            />
           </button>
           <slot v-if="searchTarget" name="searchActions" />
         </div>
@@ -595,7 +598,10 @@
         {{ t('nc_bitwarden', 'Settings') }}
       </NcButton>
 
-      <NcButton @click="$emit('logout')">
+      <NcButton
+        class="bw-vault__logout"
+        @click="$emit('logout')"
+      >
         <template #icon>
           <LogoutIcon :size="16" />
         </template>
@@ -2887,7 +2893,7 @@ watch(
     flex: 0 0 auto;
     align-items: center;
     justify-content: space-between;
-    gap: 0.3rem;
+    gap: 0.65rem;
     margin: 0 0 0 auto;
     padding: 0.2rem 0.4rem;
     border: 1px solid var(--color-primary-element);
@@ -2904,10 +2910,22 @@ watch(
     background: var(--color-background-hover);
   }
 
-  .bw-vault__search-results span {
-    min-width: 0;
-    flex: 1;
+  .bw-vault__search-results-label {
+    flex: 0 0 auto;
     text-align: left;
+  }
+
+  .bw-vault__search-results-arrow {
+    display: inline-flex;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .bw-vault__logout {
+    display: none;
   }
 }
 
