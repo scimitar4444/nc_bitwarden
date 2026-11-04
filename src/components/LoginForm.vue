@@ -16,13 +16,15 @@
 
       <NcNoteCard
         v-if="reauthenticate"
-        type="info"
+        :type="nativeReauthentication ? 'warning' : 'info'"
       >
         {{
-          t(
-            'nc_bitwarden',
-            'Your open vault and unsaved changes will remain unchanged while you sign in again.',
-          )
+          nativeReauthentication
+            ? t('nc_bitwarden', 'In the app, signing in again opens a new page. Unsaved changes will be discarded if you continue.')
+            : t(
+              'nc_bitwarden',
+              'Your open vault and unsaved changes will remain unchanged while you sign in again.',
+            )
         }}
       </NcNoteCard>
 
@@ -338,6 +340,23 @@
         </span>
       </p>
     </div>
+    <NcDialog
+      v-if="showNativeReauthConfirmation"
+      :name="t('nc_bitwarden', 'Discard unsaved changes?')"
+      size="small"
+      :close-on-click-outside="false"
+      @closing="resolveNativeReauthentication(false)"
+    >
+      <p>{{ t('nc_bitwarden', 'In the app, signing in again opens a new page. Unsaved changes will be discarded if you continue.') }}</p>
+      <template #actions>
+        <NcButton @click="resolveNativeReauthentication(false)">
+          {{ t('nc_bitwarden', 'Cancel') }}
+        </NcButton>
+        <NcButton variant="primary" @click="resolveNativeReauthentication(true)">
+          {{ t('nc_bitwarden', 'Discard changes and sign in') }}
+        </NcButton>
+      </template>
+    </NcDialog>
   </div>
 </template>
 
@@ -350,6 +369,7 @@ import {
 } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
@@ -411,6 +431,23 @@ const ssoTwoFactorToken = ref('')
 const classicTwoFactorRequired = ref(false)
 const ssoTwoFactorRequired = ref(false)
 const pendingSsoResult = ref(null)
+const showNativeReauthConfirmation = ref(false)
+let nativeReauthResolve = null
+const nativeReauthentication = computed(() => props.reauthenticate && getZentralUnlockClient()?.available === true)
+
+function confirmNativeReauthentication() {
+  return new Promise((resolve) => {
+    nativeReauthResolve = resolve
+    showNativeReauthConfirmation.value = true
+  })
+}
+
+function resolveNativeReauthentication(confirmed) {
+  const resolve = nativeReauthResolve
+  nativeReauthResolve = null
+  showNativeReauthConfirmation.value = false
+  resolve?.(confirmed)
+}
 const masterPasswordSetupRequired = ref(false)
 const masterPasswordPolicy = ref({
   min_length: 12,
@@ -729,6 +766,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  resolveNativeReauthentication(false)
   getZentralUnlockClient()?.invalidate()
   window.removeEventListener('message', handleSsoMessage)
 
@@ -863,22 +901,26 @@ async function submitPrimary() {
 }
 
 async function startSsoLogin(options = {}) {
+  if (loading.value || showNativeReauthConfirmation.value) return
   const zentral = getZentralUnlockClient()
   const native = zentral?.available === true
   const redirectInPlace
     = options?.redirectInPlace === true || native
+  let started = false
 
-  error.value = ''
-  info.value = redirectInPlace
-    ? t(
-        'nc_bitwarden',
-        'Signing in…',
-      )
-    : ''
-  masterPassword.value = ''
-  confirmMasterPassword.value = ''
-  masterPasswordSetupRequired.value = false
-  masterPasswordPolicy.value = normalizePasswordPolicy({})
+  const prepareStart = () => {
+    started = true
+    error.value = ''
+    info.value = redirectInPlace
+      ? t('nc_bitwarden', 'Signing in…')
+      : ''
+    masterPassword.value = ''
+    confirmMasterPassword.value = ''
+    masterPasswordSetupRequired.value = false
+    masterPasswordPolicy.value = normalizePasswordPolicy({})
+  }
+
+  if (!native) prepareStart()
 
   if (!redirectInPlace) {
     const width = 720
@@ -913,6 +955,7 @@ async function startSsoLogin(options = {}) {
     )
 
     if (!ssoPopup) {
+      loading.value = false
       error.value = t(
         'nc_bitwarden',
         'The SSO window was blocked by the browser.',
@@ -921,11 +964,18 @@ async function startSsoLogin(options = {}) {
     }
   }
 
-  loading.value = true
+  if (!native) loading.value = true
 
   try {
     const result = native
-      ? await startZentralSsoRelay(zentral, () => VaultwardenApi.startSso(1))
+      ? await startZentralSsoRelay(zentral, () => {
+          prepareStart()
+          loading.value = true
+          return VaultwardenApi.startSso(1)
+        }, {
+          reauthenticate: props.reauthenticate,
+          confirmNavigation: confirmNativeReauthentication,
+        })
       : await VaultwardenApi.startSso()
     const authorizationUrl = String(
       result?.url ?? '',
@@ -957,6 +1007,7 @@ async function startSsoLogin(options = {}) {
     ssoPopup.location.href = authorizationUrl
     ssoPopup.focus()
   } catch (exception) {
+    if (exception.code === 'CANCELLED' || (native && !started && exception.code === 'STALE_REQUEST')) return
     if (ssoPopup && !ssoPopup.closed) {
       ssoPopup.close()
     }
@@ -974,7 +1025,7 @@ async function startSsoLogin(options = {}) {
         'SSO login failed. Please try again.',
       )
   } finally {
-    loading.value = false
+    if (started) loading.value = false
   }
 }
 

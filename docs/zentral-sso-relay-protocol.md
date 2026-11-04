@@ -20,6 +20,12 @@ the key format, native account verification or cryptographic unlock checks.
 - Old/ineligible apps fail closed with an update hint instead of navigating to
   the private provider. All native auto/manual/retry actions stay in the same tab.
   Ordinary internal browser/popup SSO keeps the existing flow.
+- Native reauthentication first asks whether to discard unsaved changes before
+  any login fields/status/policy are reset, capability call, backend start or
+  navigation. Cancel/closed dialog preserves these values and the editor page.
+  Lock/unmount invalidates late confirmation. An in-flight guard covers the full
+  confirmation/capability/start phase, allowing only one start per bridge client;
+  cancellation or failure releases it for a fresh attempt.
 
 ## Fixed flow
 
@@ -104,7 +110,7 @@ the user explicitly permits installation and then performs the handset test.
 
 ## Package and future rollout
 
-The local candidate uses `nc_bitwarden-zentral-pilot-c4f555dac601.mjs/.css`;
+The local candidate uses `nc_bitwarden-zentral-pilot-e43bf20080fe.mjs/.css`;
 the deployed `0fc871ee03a0` entry and ordinary main/settings/admin assets must
 remain byte-identical. Version stays unreleased 2.8.0. A future permitted rollout
 must first freshly verify live files/flags after the outage, back them up, prepare

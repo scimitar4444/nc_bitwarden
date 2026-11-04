@@ -21,6 +21,8 @@ All notable changes to Warden are documented in this file.
   one-use session/user/provider/state-bound callback; no public Vaultwarden service
 - Require explicit native relay capability, keep app retries in the same tab,
   and serve a separate new pilot entry while retaining existing immutable assets
+- Confirm native reauthentication before discarding unsaved changes; cancellation
+  preserves the current page and duplicate clicks cannot start overlapping flows
 - Keep the new relay uninstalled pending explicit approval; ordinary internal
   browser SSO, PKCE/token checks, TOTP, onboarding and PRF unlock remain supported
 

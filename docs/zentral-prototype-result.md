@@ -116,5 +116,5 @@ lokal umgesetzt: [Relay-Vertrag](zentral-sso-relay-protocol.md) und
 
 Die ausdrückliche Installationssperre gilt weiterhin. Der bestehende Serverpilot
 wird durch lokale Tests/Builds nicht aktualisiert. Der neue separate Einstieg
-lautet `nc_bitwarden-zentral-pilot-c4f555dac601`; alte Pilot- und normale Assets
+lautet `nc_bitwarden-zentral-pilot-e43bf20080fe`; alte Pilot- und normale Assets
 bleiben für einen später ausdrücklich freigegebenen Pilot erhalten.

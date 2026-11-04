@@ -30,7 +30,7 @@ final class PageController extends Controller {
 		if (ZentralUnlockContextService::isUserEnabled($this->config, $this->userId ?? '')
 			&& preg_match('~(?:^|\s)MissionLebenPortal/[0-9]+\.[0-9]+\.[0-9]+-warden-prototype(?:\s|$)~', $userAgent)
 			&& preg_match('~(?:^|\s)MissionLebenMode/personal(?:\s|$)~', $userAgent)) {
-			$entry = 'nc_bitwarden-zentral-pilot-c4f555dac601';
+			$entry = 'nc_bitwarden-zentral-pilot-e43bf20080fe';
 		}
 		Util::addScript(AppConstants::APP_ID, $entry);
 		Util::addStyle(AppConstants::APP_ID, $entry);

@@ -722,7 +722,9 @@ OC.L10N.register(
     "Missing or unsupported website address": "Fehlende oder nicht unterstützte Webseitenadresse",
     "Existing login with a different password": "Zugang mit anderem Passwort bereits vorhanden",
     "Matching login in the trash": "Passender Zugang im Papierkorb",
-    "Update Mission Leben Zentral to use Warden sign-in on this device.": "Aktualisiere Mission Leben Zentral, um dich auf diesem Gerät bei Warden anzumelden."
+    "Update Mission Leben Zentral to use Warden sign-in on this device.": "Aktualisiere Mission Leben Zentral, um dich auf diesem Gerät bei Warden anzumelden.",
+    "In the app, signing in again opens a new page. Unsaved changes will be discarded if you continue.": "In der App öffnet die erneute Anmeldung eine neue Seite. Wenn du fortfährst, werden ungespeicherte Änderungen verworfen.",
+    "Discard changes and sign in": "Änderungen verwerfen und anmelden"
 },
     "nplurals=2; plural=(n != 1);"
 );
