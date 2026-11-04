@@ -24,13 +24,13 @@ final class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
-		$entry = 'nc_bitwarden-web-c9893bf30dad';
+		$entry = 'nc_bitwarden-web-b8162d4dc938';
 		$userAgent = $this->request->getHeader('User-Agent');
 		// The UA selects assets only; the context API independently checks scope.
 		if (ZentralUnlockContextService::isUserEnabled($this->config, $this->userId ?? '')
 			&& preg_match('~(?:^|\s)MissionLebenPortal/[0-9]+\.[0-9]+\.[0-9]+-warden-prototype(?:\s|$)~', $userAgent)
 			&& preg_match('~(?:^|\s)MissionLebenMode/personal(?:\s|$)~', $userAgent)) {
-			$entry = 'nc_bitwarden-zentral-pilot-c9893bf30dad';
+			$entry = 'nc_bitwarden-zentral-pilot-b8162d4dc938';
 		}
 		Util::addScript(AppConstants::APP_ID, $entry);
 		Util::addStyle(AppConstants::APP_ID, $entry);
