@@ -10,6 +10,7 @@ export function createPhoneNavigation({ view, read, apply, blocked, onBlocked, n
   let resetting = null
   let queuedStart = false
   let moving = false
+  let queuedFrame = null
   const clean = frame => ({ pane: ['items', 'navigation', 'main'].includes(frame.pane) ? frame.pane : 'items',
     itemId: typeof frame.itemId === 'string' ? frame.itemId : null, overlay: String(frame.overlay || '') })
   const same = (a, b) => a?.pane === b?.pane && a?.itemId === b?.itemId && a?.overlay === b?.overlay
@@ -44,8 +45,9 @@ export function createPhoneNavigation({ view, read, apply, blocked, onBlocked, n
     view.history.go(target - index)
   }
   function visit(value = read()) {
-    if (!key || applying || moving) return
+    if (!key || applying) return
     const frame = clean(value)
+    if (moving) { queuedFrame = frame; return }
     if (same(frame, frames[index])) return
     if (frame.pane === 'items' && !frame.overlay) {
       frames[0] = frame
@@ -83,7 +85,10 @@ export function createPhoneNavigation({ view, read, apply, blocked, onBlocked, n
     if (!key || target?.key !== key || !Number.isSafeInteger(target.index) || !frames[target.index]) return
     const old = index
     moving = false
-    if (target.index === old) return
+    if (target.index === old) {
+      if (queuedFrame) { const next = queuedFrame; queuedFrame = null; visit(next) }
+      return
+    }
     if (blocked() && target.index !== old) {
       moving = true
       view.history.go(old - target.index)
@@ -91,6 +96,14 @@ export function createPhoneNavigation({ view, read, apply, blocked, onBlocked, n
       return
     }
     index = target.index
+    if (queuedFrame) {
+      const next = queuedFrame
+      queuedFrame = null
+      applying = true
+      try { apply(next) } finally { applying = false }
+      visit(next)
+      return
+    }
     // Never reconstruct a historical draft/dialog after it was closed.
     frames[index] = { ...frames[index], overlay: '' }
     applying = true
@@ -104,6 +117,7 @@ export function createPhoneNavigation({ view, read, apply, blocked, onBlocked, n
     }
     key = null
     frames = []
+    queuedFrame = null
     index = 0
     moving = false
   }

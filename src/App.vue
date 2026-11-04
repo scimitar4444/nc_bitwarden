@@ -171,6 +171,7 @@
         <!-- Linke Sidebar: Vault-Liste -->
         <aside class="bw-layout__sidebar">
           <VaultList
+            ref="vaultList"
             :key="vaultRevision"
             :items="items"
             :folders="folders"
@@ -190,6 +191,7 @@
             @generate-password="showPasswordGenerator = true"
             @settings="showWardenSettings = true"
             @filter-change="onFilterChange"
+            @category-menu-change="phoneCategoryOpen = $event"
             @show-search-results="showItemsPane"
             @navigate="showVaultList"
             @create-folder="openFolderDialog()"
@@ -552,6 +554,8 @@ function toPascal(o) {
 
 const restoringSession = ref(true)
 const appElement = ref(null)
+const vaultList = ref(null)
+const phoneCategoryOpen = ref(false)
 const { width: appWidth } = useElementSize(appElement, { width: 1200, height: 0 })
 const phoneLayout = computed(() => appWidth.value > 0 && appWidth.value <= 760)
 const isLoggedIn = ref(false)
@@ -678,28 +682,27 @@ const manualRefreshTitle = computed(() => {
 const vaultProfile = ref({})
 
 function phoneFrame() {
-  return { pane: compactPane.value, itemId: selectedItem.value?.id ?? null,
-    overlay: showForm.value
-      ? 'edit'
-      : showChromeImport.value
-? 'import'
-      : showWardenSettings.value
-? 'settings'
-: showFolderDialog.value
-? 'folder'
-        : showCollectionDialog.value
-? 'collection'
-: showPasswordGenerator.value
-? 'generator'
-          : bulkActionMode.value ? 'bulk' : '' }
+  const overlay = [
+    [showForm.value, 'edit'],
+    [showChromeImport.value, 'import'],
+    [showWardenSettings.value, 'settings'],
+    [showFolderDialog.value, 'folder'],
+    [showCollectionDialog.value, 'collection'],
+    [showPasswordGenerator.value, 'generator'],
+    [bulkActionMode.value, 'bulk'],
+    [phoneCategoryOpen.value, 'category'],
+  ].find(([open]) => open)?.[1] || ''
+  return { pane: compactPane.value, itemId: selectedItem.value?.id ?? null, overlay }
 }
 const phoneNavigation = createPhoneNavigation({
   view: window,
   read: phoneFrame,
-  blocked: () => Boolean(phoneFrame().overlay || manualRefreshBlocked.value),
+  blocked: () => Boolean((phoneFrame().overlay && phoneFrame().overlay !== 'category') || manualRefreshBlocked.value),
   onBlocked: () => alert(t('nc_bitwarden', 'Finish editing or close the open dialog before going back.')),
   apply: frame => {
     if (!isLoggedIn.value || !phoneLayout.value) return
+    phoneCategoryOpen.value = false
+    vaultList.value?.closeCategoryMenu()
     selectedItem.value = frame.pane === 'main'
       ? items.value.find(item => item.id === frame.itemId) ?? null
       : null
@@ -1355,6 +1358,7 @@ async function loadVault(initialSync = null) {
 }
 
 function resetVaultState() {
+  phoneCategoryOpen.value = false
   if (nativeKeyInMemory.value) eraseZentralKey(userKey.value)
   zentralClient?.invalidate()
   vaultRevision.value += 1

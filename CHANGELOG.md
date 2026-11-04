@@ -42,6 +42,12 @@ All notable changes to Warden are documented in this file.
 
 ### Added
 
+- Keep phone categories beside a visible internal Back/Folders control in list
+  and detail views; make category selection end global search explicitly
+- Restore the selected category after sync and refresh without overwriting its
+  filtered items, and label active global/trash searches accurately
+- Use same-URL phone history for details, related items, folders and category
+  menus, retaining draft/dialog guards and clearing private frames on vault lock
 - Keep the global search visible above every phone pane and remove the phone
   view-mode toolbar; retain refresh as a compact search action and preserve drafts
 - Defer mobile search mounting until the asynchronously opened vault is attached,

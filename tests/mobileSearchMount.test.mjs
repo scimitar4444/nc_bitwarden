@@ -71,6 +71,8 @@ test('phone search mounts after asynchronous login into the newly inserted vault
   const input = f.find(el => el.props.id === 'bw-vault-global-search')
   assert.ok(target && input)
   assert.ok(f.descendants(target).includes(input))
+  const category = f.find(el => el.props.class === 'bw-category-select__current')
+  assert.ok(category && f.descendants(target).includes(category))
   assert.equal(input.value, 'Example')
   f.find(el => el.props['aria-label'] === 'Show results: 1').props.onClick()
   await Vue.nextTick()

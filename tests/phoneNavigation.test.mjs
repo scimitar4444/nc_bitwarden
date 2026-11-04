@@ -18,7 +18,7 @@ function fixture() {
   const nav = createPhoneNavigation({ view, read: () => frame, apply: value => { frame = { ...value }; applied.push(frame) },
     blocked: () => denied, onBlocked: () => notices++, newKey: () => 'document-' + ++nextKey })
   const flush = () => { let n = 0; while (events.length) { assert.ok(++n < 30); events.shift()() } }
-  return { nav, view, entries, applied, flush, get frame() { return frame },
+  return { nav, view, entries, applied, flush, tick: () => events.shift()?.(), get frame() { return frame },
     set frame(value) { frame = value; nav.visit(value) }, set denied(value) { denied = value },
     get notices() { return notices }, pop(state) { for (const cb of listeners) cb({ state }) } }
 }
@@ -98,4 +98,43 @@ test('an unavailable History API does not break the usable vault interface', () 
   assert.doesNotThrow(() => f.nav.start())
   assert.equal(f.nav.active, false)
   assert.doesNotThrow(() => f.nav.visit({ pane: 'main', itemId: 'synthetic', overlay: '' }))
+})
+
+test('closing a dialog during the blocked-Back repair still returns to its existing underlying page', () => {
+  const f = fixture(); f.nav.start()
+  f.frame = { pane: 'main', itemId: 'synthetic-a', overlay: '' }
+  f.frame = { pane: 'main', itemId: 'synthetic-a', overlay: 'settings' }; f.denied = true
+  f.view.history.go(-1); f.tick()
+  f.denied = false; f.frame = { pane: 'main', itemId: 'synthetic-a', overlay: '' }; f.flush()
+  assert.equal(f.view.history.state.__wardenPhoneNavigation.index, 1)
+  assert.equal(f.frame.itemId, 'synthetic-a')
+})
+
+test('a new entry selected while returning to the list is retained instead of overwritten by the pending Back', () => {
+  const f = fixture(); f.nav.start()
+  f.frame = { pane: 'main', itemId: 'synthetic-a', overlay: '' }
+  f.frame = { pane: 'items', itemId: null, overlay: '' }
+  f.frame = { pane: 'main', itemId: 'synthetic-b', overlay: '' }; f.flush()
+  assert.equal(f.frame.itemId, 'synthetic-b')
+  assert.equal(f.view.history.state.__wardenPhoneNavigation.index, 1)
+})
+
+test('locking during a pending Back discards queued private frames before another vault can start', () => {
+  const f = fixture(); f.nav.start()
+  f.frame = { pane: 'main', itemId: 'synthetic-a', overlay: '' }
+  f.frame = { pane: 'items', itemId: null, overlay: '' }
+  f.frame = { pane: 'main', itemId: 'synthetic-b', overlay: '' }
+  f.nav.stop(); f.frame = { pane: 'items', itemId: null, overlay: '' }; f.nav.start(); f.flush()
+  assert.equal(f.nav.active, true)
+  assert.equal(f.frame.itemId, null)
+  assert.equal(f.applied.length, 0)
+})
+
+test('Back closes a category menu before navigating away from its underlying list', () => {
+  const f = fixture(); f.nav.start()
+  f.frame = { pane: 'items', itemId: null, overlay: 'category' }
+  f.nav.back(); f.flush()
+  assert.equal(f.frame.pane, 'items')
+  assert.equal(f.frame.overlay, '')
+  assert.equal(f.view.history.state.__wardenPhoneNavigation.index, 0)
 })

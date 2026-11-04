@@ -2,6 +2,7 @@
 $TRANSLATIONS = array (
   'Folders and collections' => 'Ordner und Sammlungen',
   'Back' => 'Zurück',
+  'Search in trash' => 'Suche im Papierkorb',
   'Finish editing or close the open dialog before going back.' => 'Beende die Bearbeitung oder schließe den geöffneten Dialog, bevor du zurückgehst.',
   'Import Chrome CSV passwords into your personal vault.' => 'Übernimm Zugangsdaten aus einer Chrome-CSV-Datei in deinen persönlichen Tresor.',
   'Open import' => 'Import öffnen',

@@ -139,6 +139,7 @@
           <details
             ref="categoryMenu"
             class="bw-category-select"
+            @toggle="emit('category-menu-change', $event.target.open)"
           >
             <summary class="bw-category-select__current">
               <component
@@ -707,6 +708,7 @@ const props = defineProps({
   },
 })
 const emit = defineEmits([
+  'category-menu-change',
   'logout',
   'generate-password',
   'settings',
@@ -1452,6 +1454,11 @@ function dropOnCollection(event, collection) {
   })
 }
 
+function closeCategoryMenu() {
+  if (categoryMenu.value) categoryMenu.value.open = false
+}
+defineExpose({ closeCategoryMenu })
+
 function selectCategory(categoryId) {
   search.value = ''
   selectedCategory.value = categoryId
@@ -1760,13 +1767,17 @@ const sortedItems = computed(() => {
   }
 })
 
-const activeCategory = computed(() =>
-  normalizedSearchTerm.value
-    ? { id: 'search', label: t('nc_bitwarden', 'Global search'), icon: MagnifyIcon }
-    : categories.find(category =>
+const activeCategory = computed(() => {
+  if (normalizedSearchTerm.value) {
+    return { id: 'search', icon: MagnifyIcon,
+      label: selectedCategory.value === 'trash'
+        ? t('nc_bitwarden', 'Search in trash')
+        : t('nc_bitwarden', 'Global search') }
+  }
+  return categories.find(category =>
     category.id === selectedCategory.value,
-  ) ?? categories[0],
-)
+  ) ?? categories[0]
+})
 
 const filtered = computed(() => {
   let list = sortedItems.value
