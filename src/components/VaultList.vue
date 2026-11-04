@@ -141,7 +141,11 @@
             class="bw-category-select"
             @toggle="emit('category-menu-change', $event.target.open)"
           >
-            <summary class="bw-category-select__current">
+            <summary
+              class="bw-category-select__current"
+              @click.prevent="toggleCategoryMenu"
+              @keydown.esc.prevent="closeCategoryMenu"
+            >
               <component
                 :is="activeCategory.icon"
                 :size="18"
@@ -1454,8 +1458,15 @@ function dropOnCollection(event, collection) {
   })
 }
 
+function toggleCategoryMenu() {
+  if (!categoryMenu.value) return
+  categoryMenu.value.open = !categoryMenu.value.open
+  emit('category-menu-change', categoryMenu.value.open)
+}
 function closeCategoryMenu() {
-  if (categoryMenu.value) categoryMenu.value.open = false
+  if (!categoryMenu.value) return
+  categoryMenu.value.open = false
+  emit('category-menu-change', false)
 }
 defineExpose({ closeCategoryMenu })
 
@@ -1465,9 +1476,7 @@ function selectCategory(categoryId) {
   selectedFolder.value = null
   selectedCollection.value = null
 
-  if (categoryMenu.value) {
-    categoryMenu.value.open = false
-  }
+  closeCategoryMenu()
 
   storeNavigationSelection()
   emit('navigate')
@@ -1919,7 +1928,7 @@ function closeCategoryMenuOnOutsidePointer(event) {
     categoryMenu.value?.open
     && !categoryMenu.value.contains(event.target)
   ) {
-    categoryMenu.value.open = false
+    closeCategoryMenu()
   }
 }
 
