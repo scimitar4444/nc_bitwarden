@@ -69,6 +69,19 @@ test('exact protocol and no client-side account assertion', async () => {
   assert.deepEqual(await pending, { bound: false, requiresRelink: false })
 })
 
+test('capability extension accepts only absent, zero or protocol-one relay version', async () => {
+  for (const result of [{ supported: true }, { supported: true, ssoRelayVersion: 0 }, { supported: true, ssoRelayVersion: 1 }]) {
+    const f = fixture(); const pending = f.client.request('capabilities')
+    f.reply(f.requests[0], result)
+    assert.deepEqual(await pending, result)
+  }
+  for (const result of [{ supported: true, ssoRelayVersion: '1' }, { supported: true, ssoRelayVersion: true }, { supported: true, ssoRelayVersion: 2 }, { supported: true, ssoRelayVersion: 1, url: 'https://unexpected.test' }]) {
+    const f = fixture(); const pending = f.client.request('capabilities')
+    f.reply(f.requests[0], result)
+    await assert.rejects(pending, { code: 'INVALID_REQUEST' })
+  }
+})
+
 for (const result of [{ bound: true }, { bound: true, requiresRelink: false, userKey: 'forbidden' }]) {
   test('malformed status or unexpected key is rejected', async () => {
     const f = fixture(); const pending = f.client.request('status')

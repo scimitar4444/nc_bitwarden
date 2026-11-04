@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\NcBitwarden\Controller;
 
 use OCA\NcBitwarden\Service\SsoService;
+use OCA\NcBitwarden\Service\ZentralSsoRelayService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -24,6 +25,7 @@ final class SsoController extends Controller {
 		private IURLGenerator $urlGenerator,
 		private LoggerInterface $logger,
 		private string $userId,
+		private ZentralSsoRelayService $relay,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -31,6 +33,25 @@ final class SsoController extends Controller {
 	#[NoAdminRequired]
 	#[UseSession]
 	public function start(): JSONResponse {
+		$agent = $this->request->getHeader('User-Agent');
+		$version = $this->request->getParam('ssoRelayVersion');
+		if (ZentralSsoRelayService::isPrototypeClient($agent)
+			|| str_contains($agent, 'MissionLebenWardenRelay/') || $version !== null) {
+			try {
+				$response = new JSONResponse([
+					'url' => $this->relay->start($this->userId, $agent, $version),
+					'ssoRelayVersion' => 1,
+				]);
+			} catch (\Throwable $error) {
+				$status = in_array($error->getCode(), [400, 401, 403, 503], true) ? $error->getCode() : 503;
+				$code = in_array($error->getMessage(), ['INVALID_REQUEST', 'SESSION_LOCKED', 'FEATURE_DISABLED', 'ACCOUNT_MISMATCH'], true)
+					? $error->getMessage() : 'CONTEXT_UNAVAILABLE';
+				$response = new JSONResponse(['error' => 'SSO-Anmeldung konnte nicht gestartet werden.', 'code' => $code], $status);
+			}
+			$response->addHeader('Cache-Control', 'no-store');
+			$response->addHeader('Pragma', 'no-cache');
+			return $response;
+		}
 		try {
 			return new JSONResponse([
 				'url' => $this->ssoService

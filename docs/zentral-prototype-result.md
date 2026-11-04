@@ -105,3 +105,16 @@ eng begrenzt vorbereitet; die tatsächliche Deployment-Abnahme wird separat unte
 - Vor einem normalen Paketupdate Pilotflag deaktivieren bzw. den getrennten
   Pilot samt Assets bewusst übernehmen. Die normalen Releasepakete enthalten
   den gesondert bereitgestellten Pilot-Einstieg nicht.
+
+## Lokale Relay-Fortsetzung am 04.11.2026
+
+Die Nextcloud-Erreichbarkeit wurde laut Nutzer wiederhergestellt. Der anschließende
+App-Test scheitert am ursprünglichen Browser-SSO-Kontakt zum absichtlich privaten
+`pw.mission-leben.de`. Der daraufhin vereinbarte Relay-Kandidat ist ausschließlich
+lokal umgesetzt: [Relay-Vertrag](zentral-sso-relay-protocol.md) und
+[Android-Quellreview](zentral-sso-relay-android-review.md).
+
+Die ausdrückliche Installationssperre gilt weiterhin. Der bestehende Serverpilot
+wird durch lokale Tests/Builds nicht aktualisiert. Der neue separate Einstieg
+lautet `nc_bitwarden-zentral-pilot-c4f555dac601`; alte Pilot- und normale Assets
+bleiben für einen später ausdrücklich freigegebenen Pilot erhalten.

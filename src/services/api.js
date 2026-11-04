@@ -137,9 +137,9 @@ export const VaultwardenApi = {
     ).data
   },
 
-  async startSso() {
+  async startSso(ssoRelayVersion) {
     return (
-      await axios.post(base('/sso/start'))
+      await axios.post(base('/sso/start'), ssoRelayVersion === 1 ? { ssoRelayVersion: 1 } : undefined)
     ).data
   },
 

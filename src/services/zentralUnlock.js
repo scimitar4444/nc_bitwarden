@@ -183,7 +183,10 @@ export class ZentralUnlockClient {
       let valid = false
       switch (pending.operation) {
         case 'capabilities':
-          valid = exactKeys(result, ['supported']) && result.supported === true
+          valid = result?.supported === true
+            && (exactKeys(result, ['supported'])
+              || (exactKeys(result, ['supported', 'ssoRelayVersion'])
+                && [0, 1].includes(result.ssoRelayVersion)))
           break
         case 'status':
           valid = exactKeys(result, ['bound', 'requiresRelink'])

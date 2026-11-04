@@ -189,7 +189,7 @@ namespace {
 			\OCP\Util::$scripts = \OCP\Util::$styles = [];
 			$controller = new \OCA\NcBitwarden\Controller\PageController(new Request($nonce, $agent), $c, $user);
 			$controller->index();
-			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-0fc871ee03a0' : 'nc_bitwarden-main';
+			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-c4f555dac601' : 'nc_bitwarden-main';
 			check(\OCP\Util::$scripts === [$expected] && \OCP\Util::$styles === [$expected], 'Wrong entry selection');
 		});
 	}

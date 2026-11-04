@@ -380,6 +380,7 @@ import {
   getZentralUnlockClient,
   tryZentralUnlock,
 } from '../services/zentralUnlock.js'
+import { startZentralSsoRelay } from '../services/zentralSsoRelay.js'
 
 const props = defineProps({
   embedded: {
@@ -862,8 +863,10 @@ async function submitPrimary() {
 }
 
 async function startSsoLogin(options = {}) {
+  const zentral = getZentralUnlockClient()
+  const native = zentral?.available === true
   const redirectInPlace
-    = options?.redirectInPlace === true
+    = options?.redirectInPlace === true || native
 
   error.value = ''
   info.value = redirectInPlace
@@ -921,7 +924,9 @@ async function startSsoLogin(options = {}) {
   loading.value = true
 
   try {
-    const result = await VaultwardenApi.startSso()
+    const result = native
+      ? await startZentralSsoRelay(zentral, () => VaultwardenApi.startSso(1))
+      : await VaultwardenApi.startSso()
     const authorizationUrl = String(
       result?.url ?? '',
     )
@@ -958,7 +963,11 @@ async function startSsoLogin(options = {}) {
 
     ssoPopup = null
 
-    error.value = exception.response?.data?.error
+    error.value = exception.code === 'RELAY_UPDATE_REQUIRED'
+      ? t('nc_bitwarden', 'Update Mission Leben Zentral to use Warden sign-in on this device.')
+      : native
+        ? t('nc_bitwarden', 'SSO login failed. Please try again.')
+        : exception.response?.data?.error
       ?? exception.message
       ?? t(
         'nc_bitwarden',

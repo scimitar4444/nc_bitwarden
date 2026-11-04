@@ -8,6 +8,7 @@ use OCP\Http\Client\IClientService;
 use OCP\ISession;
 
 final class SsoService {
+	public const RELAY_SESSION_KEY = 'warden_sso_relay_v1';
 	private const FLOW_STATE_KEY = 'warden_sso_state';
 	private const FLOW_VERIFIER_KEY = 'warden_sso_verifier';
 	private const FLOW_CREATED_KEY = 'warden_sso_created';
@@ -185,6 +186,16 @@ final class SsoService {
 		$this->session->remove(self::RESULT_KEY);
 
 		return is_array($result) ? $result : null;
+	}
+
+	/** Check the existing PKCE flow without exchanging or exposing its verifier. */
+	public function assertAuthorizationFlow(string $userId, string $state): void {
+		$this->validateCallback($userId, 'relay-flow-check', $state);
+	}
+
+	public function cancelAuthorization(): void {
+		$this->clearFlow();
+		$this->session->remove(self::RESULT_KEY);
 	}
 
 	public function logout(): void {
@@ -669,6 +680,7 @@ final class SsoService {
 	}
 
 	private function clearFlow(): void {
+		$this->session->remove(self::RELAY_SESSION_KEY);
 		$this->session->remove(self::FLOW_STATE_KEY);
 		$this->session->remove(self::FLOW_VERIFIER_KEY);
 		$this->session->remove(self::FLOW_CREATED_KEY);

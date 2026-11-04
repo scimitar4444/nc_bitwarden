@@ -12,6 +12,7 @@ return [
 		['name' => 'vaultwarden_api#changePassword', 'url' => '/api/accounts/password',     'verb' => 'POST'],
 
 		['name' => 'sso#start',    'url' => '/sso/start',      'verb' => 'POST'],
+		['name' => 'sso_relay#callback', 'url' => '/sso/relay/callback', 'verb' => 'POST'],
 		['name' => 'sso#callback', 'url' => '/sso/callback',   'verb' => 'GET'],
 		['name' => 'sso#twoFactor', 'url' => '/api/sso/two-factor', 'verb' => 'POST'],
 		['name' => 'sso#result',   'url' => '/api/sso/result', 'verb' => 'GET'],
