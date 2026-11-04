@@ -599,6 +599,7 @@
       </NcButton>
 
       <NcButton
+        v-if="!searchTarget"
         class="bw-vault__logout"
         @click="$emit('logout')"
       >
@@ -2924,9 +2925,6 @@ watch(
     justify-content: center;
   }
 
-  .bw-vault__logout {
-    display: none;
-  }
 }
 
 </style>
