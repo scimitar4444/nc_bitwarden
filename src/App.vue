@@ -15,12 +15,6 @@
     />
 
     <div v-else class="bw-unlocked">
-      <ZentralDeviceLink
-        v-if="zentralClient?.available && !sessionExpired"
-        :user-key="userKey"
-        :master-password-verified="masterPasswordForPhone"
-        @linked="clearSessionKey"
-      />
       <div class="bw-interface-mode">
         <span class="bw-interface-mode__label">
           {{ t('nc_bitwarden', 'View') }}
@@ -66,6 +60,7 @@
         </div>
 
         <NcButton
+          v-if="!zentralClient?.available"
           :disabled="loading || sessionExpired || manualRefreshBlocked"
           @click="showChromeImport = true"
         >
@@ -364,7 +359,7 @@
     />
 
     <ChromeImportDialog
-      v-if="showChromeImport && isLoggedIn"
+      v-if="showChromeImport && isLoggedIn && !zentralClient?.available"
       :user-key="userKey"
       :account-id="vaultProfile.Id"
       :account-email="sessionAccountEmail"
@@ -383,7 +378,16 @@
       @close="showWardenSettings = false"
       @saved="onPreferencesSaved"
       @password-changed="onMasterPasswordChanged"
-    />
+    >
+      <template #deviceLink>
+        <ZentralDeviceLink
+          v-if="zentralClient?.available && !sessionExpired"
+          :user-key="userKey"
+          :master-password-verified="masterPasswordForPhone"
+          @linked="clearSessionKey"
+        />
+      </template>
+    </WardenSettingsDialog>
 
     <BulkActionDialog
       v-if="bulkActionMode"

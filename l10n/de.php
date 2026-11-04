@@ -1,5 +1,7 @@
 <?php
 $TRANSLATIONS = array (
+  'Personal phone' => 'Persönliches Handy',
+  'The change was saved. Reopen settings to check the phone connection.' => 'Die Änderung wurde gespeichert. Öffne die Einstellungen erneut, um die Handyverbindung zu prüfen.',
   'Connect this personal phone' => 'Dieses persönliche Handy verbinden',
   'Disconnect this phone' => 'Verbindung dieses Handys entfernen',
   'Unlock with the master password and reconnect this phone.' => 'Entsperre den Tresor mit dem Master-Passwort und verbinde dieses Handy erneut.',

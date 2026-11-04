@@ -22,6 +22,8 @@
       <section class="bw-warden-settings__section">
         <h3>{{ t('nc_bitwarden', 'Security') }}</h3>
 
+        <slot name="deviceLink" />
+
         <div class="bw-warden-settings__password-change">
           <h4>{{ t('nc_bitwarden', 'Change master password') }}</h4>
 

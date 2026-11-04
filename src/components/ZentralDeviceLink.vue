@@ -1,21 +1,31 @@
 <template>
-  <NcNoteCard v-if="supported" type="info" class="bw-device-link">
+  <div v-if="supported" class="bw-device-link">
+    <h4>{{ t('nc_bitwarden', 'Personal phone') }}</h4>
     <p>{{ message }}</p>
-    <NcButton v-if="!bound && !requiresRelink" :disabled="busy || !masterPasswordVerified" @click="enroll">
+    <NcButton
+      v-if="!bound && !requiresRelink"
+      variant="secondary"
+      :disabled="busy || !masterPasswordVerified"
+      @click="enroll"
+    >
       {{ t('nc_bitwarden', 'Connect this personal phone') }}
     </NcButton>
-    <NcButton v-if="bound || requiresRelink" :disabled="busy" @click="forget">
+    <NcButton
+      v-if="bound || requiresRelink"
+      variant="secondary"
+      :disabled="busy"
+      @click="forget"
+    >
       {{ t('nc_bitwarden', 'Disconnect this phone') }}
     </NcButton>
-    <p v-if="notice">{{ notice }}</p>
-  </NcNoteCard>
+    <p v-if="notice" role="status">{{ notice }}</p>
+  </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { getZentralUnlockClient } from '../services/zentralUnlock.js'
 
 const props = defineProps({
@@ -50,10 +60,20 @@ async function run(operation) {
   busy.value = true
   notice.value = ''
   try {
-    await client.request(operation, operation === 'enroll' ? props.userKey : null)
+    const result = await client.request(operation, operation === 'enroll' ? props.userKey : null)
     if (!active) return
+    // The native mutation is already committed. A failed follow-up read must
+    // not report it as a failed enrollment or encourage repeating the mutation.
+    bound.value = result.bound
+    requiresRelink.value = false
     if (operation === 'enroll') emit('linked')
-    await updateStatus()
+    try {
+      await updateStatus()
+    } catch (error) {
+      if (active && !['CANCELLED', 'STALE_REQUEST'].includes(error.code)) {
+        notice.value = t('nc_bitwarden', 'The change was saved. Reopen settings to check the phone connection.')
+      }
+    }
   } catch (error) {
     if (active && !['CANCELLED', 'STALE_REQUEST'].includes(error.code)) {
       notice.value = t('nc_bitwarden', 'The phone connection could not be changed. Unlock Zentral and try again.')
@@ -78,3 +98,16 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => { active = false })
 </script>
+
+<style scoped>
+.bw-device-link {
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bw-device-link h4,
+.bw-device-link p {
+  margin: 0 0 0.5rem;
+}
+</style>

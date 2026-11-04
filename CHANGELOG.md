@@ -23,8 +23,12 @@ All notable changes to Warden are documented in this file.
   and serve a separate new pilot entry while retaining existing immutable assets
 - Confirm native reauthentication before discarding unsaved changes; cancellation
   preserves the current page and duplicate clicks cannot start overlapping flows
-- Keep the new relay uninstalled pending explicit approval; ordinary internal
-  browser SSO, PKCE/token checks, TOTP, onboarding and PRF unlock remain supported
+- Gate the relay behind explicit pilot activation; ordinary internal browser SSO,
+  PKCE/token checks, TOTP, onboarding and PRF unlock remain supported
+- Move personal-phone connection controls into the security section of Warden
+  settings, without a persistent connection banner above the vault
+- Hide Chrome import from the personal app while retaining it in ordinary browsers
+- Keep confirmed phone-connection changes when only the subsequent status refresh fails
 
 ### Added
 
