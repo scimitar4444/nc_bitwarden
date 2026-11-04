@@ -2163,6 +2163,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .bw-detail {
+  container: bw-item-detail / inline-size;
   height: 100%;
   overflow-y: auto;
   background: var(--color-main-background);
@@ -2183,6 +2184,7 @@ onBeforeUnmount(() => {
 
 .bw-detail__title {
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .bw-detail__eyebrow {
@@ -2196,11 +2198,10 @@ onBeforeUnmount(() => {
 }
 
 .bw-detail__title h2 {
-  overflow: hidden;
   margin: 0;
   font-size: 1.35rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bw-detail__meta {
@@ -2212,6 +2213,7 @@ onBeforeUnmount(() => {
   margin-top: 0.25rem;
   color: var(--color-text-maxcontrast);
   font-size: 0.78rem;
+  overflow-wrap: anywhere;
 }
 
 .bw-detail__meta-separator {
@@ -2222,6 +2224,25 @@ onBeforeUnmount(() => {
   display: flex;
   flex-shrink: 0;
   gap: 0.5rem;
+}
+
+@container bw-item-detail (max-width: 640px) {
+  .bw-detail__header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.75rem;
+  }
+
+  .bw-detail__title h2 {
+    font-size: 1.1rem;
+    line-height: 1.3;
+  }
+
+  .bw-detail__actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 .bw-detail__quick-copy-check {
@@ -2395,10 +2416,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 700px) {
-  .bw-detail__header {
-    align-items: flex-start;
-  }
-
   .bw-detail__grid,
   .bw-detail__grid--login,
   .bw-detail__security-grid {
