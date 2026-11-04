@@ -1,8 +1,13 @@
 # Personal Zentral pilot: compact vault interface
 
 The native personal-device pilot manages its vault connection in
-**Warden settings → Security → Personal phone**. The unlocked vault no longer
-mounts a permanent device-connection card. Opening settings reads the current
+its own **Warden settings → Personal phone** section. After a master-password
+unlock and completed vault loading, a supported, unbound personal phone also
+gets a compact one-time setup offer above the vault panes. A successful native
+enrollment immediately removes it, even if its subsequent status read fails.
+Bound phones, changed bindings, unsupported builds, expired sessions and native
+automatic unlock/resume do not mount that setup offer. In particular, native
+automatic unlock gains no extra status request. Opening settings reads the current
 native status; connection still requires a fresh master-password unlock and
 explicit native confirmation. Disconnect retains the existing native consent
 and verified-context checks.
@@ -30,8 +35,15 @@ toolbar/dialog template fragments and executes the actual device component
 controller with synthetic native replies. It checks normal/native separation,
 settings-only import and guarded dialog switching, committed mutation plus failed
 status refresh, rejected enrollment, master-password proof, duplicate clicks,
-unmount and fresh read-only status on settings entry. These local checks do not
-replace real handset acceptance.
+unmount and fresh read-only status on settings entry. It also checks the completed
+vault/master-password setup gates, absence of automatic enrollment, cancellation,
+already-bound phones and disappearance after a committed connection. These local
+checks do not replace a real new-user or two-phone acceptance test.
+
+Each phone keeps its own native local binding. Connecting or disconnecting the
+current phone does not replace or remove a second phone's binding. The server
+context remains read-only; account creation and first master-password setup
+continue through the existing SSO onboarding before any phone enrollment.
 
 The Nextcloud header is owned by the Android container and is not hidden by
 Warden's server templates or ordinary-browser CSS. Candidate packaging retains
