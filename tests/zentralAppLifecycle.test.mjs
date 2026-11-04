@@ -36,10 +36,13 @@ function loadFixture(readSync) {
   return { state, load }
 }
 
-test('normal vault load still decrypts and publishes a complete snapshot', async () => {
+test('normal vault load still decrypts and publishes a complete snapshot without overruling the child view filter', async () => {
   let sync
   const f = loadFixture(async () => sync)
   const key = f.state.userKey.value
+  // The child owns the filtered view. Its reactive publication is exercised
+  // separately in vaultFilterRestore; this controller fixture uses plain refs.
+  f.state.activeFilterLabel.value = 'Existing child filter'
   sync = { Profile: { Id: 'synthetic-user', Organizations: [] },
     Folders: [{ Id: 'folder', Name: await encryptString('Example folder', key.encKey, key.macKey) }],
     Ciphers: [{ Id: 'cipher', Type: 1, Name: await encryptString('Example login', key.encKey, key.macKey), Login: {} }],
@@ -47,7 +50,8 @@ test('normal vault load still decrypts and publishes a complete snapshot', async
   assert.equal(await f.load(), true)
   assert.equal(f.state.folders.value[0].name, 'Example folder')
   assert.equal(f.state.items.value[0].name, 'Example login')
-  assert.equal(f.state.visibleItems.value.length, 1)
+  assert.equal(f.state.visibleItems.value.length, 0)
+  assert.equal(f.state.activeFilterLabel.value, 'Existing child filter')
   assert.equal(f.state.loading.value, false)
 })
 
