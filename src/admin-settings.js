@@ -1,5 +1,4 @@
 import { createApp } from 'vue'
-import './l10n.js'
 import AdminSettings from './components/AdminSettings.vue'
 
 const app = createApp(AdminSettings)
