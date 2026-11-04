@@ -33,10 +33,15 @@
         </NcButton>
       </section>
 
+      <section
+        v-if="$slots.deviceLink"
+        class="bw-warden-settings__section bw-warden-settings__phone"
+      >
+        <slot name="deviceLink" />
+      </section>
+
       <section class="bw-warden-settings__section">
         <h3>{{ t('nc_bitwarden', 'Security') }}</h3>
-
-        <slot name="deviceLink" />
 
         <div class="bw-warden-settings__password-change">
           <h4>{{ t('nc_bitwarden', 'Change master password') }}</h4>
@@ -1285,6 +1290,10 @@ async function changeMasterPassword() {
   padding: 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--border-radius-large);
+}
+
+.bw-warden-settings__phone:empty {
+  display: none;
 }
 
 .bw-warden-settings__section h3 {

@@ -86,6 +86,14 @@
 
       <div id="bw-vault-mobile-search" class="bw-mobile-search" />
 
+      <ZentralDeviceLink
+        v-if="zentralClient?.available && masterPasswordForPhone && vaultProfile.Id && !loading && !sessionExpired && !showWardenSettings"
+        setup-prompt
+        :user-key="userKey"
+        :master-password-verified="masterPasswordForPhone"
+        @linked="clearSessionKey"
+      />
+
       <div
         v-if="showOrganizationNotice"
         class="bw-organization-notice"

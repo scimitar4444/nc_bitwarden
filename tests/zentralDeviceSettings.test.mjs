@@ -22,6 +22,8 @@ function elements(source) {
 const appElements = elements(app.template.content)
 const header = appElements.find(({ node }) => node.props.some(p => p.name === 'class' && p.value?.content === 'bw-interface-mode')).node
 const settingsDialog = appElements.find(({ node }) => node.tag === 'WardenSettingsDialog').node
+const setupPrompt = appElements.find(({ node }) => node.tag === 'ZentralDeviceLink'
+  && node.props.some(p => p.name === 'setup-prompt')).node
 const importDialog = appElements.find(({ node }) => node.tag === 'ChromeImportDialog').node
 const importSettings = elements(settings.template.content).find(({ node }) =>
   node.props.some(p => p.name === 'class' && p.value?.content.includes('bw-warden-settings__import'))).node
@@ -48,13 +50,25 @@ async function renderFragment(source, overrides = {}) {
   }))
 }
 
-test('phone management exists only inside the settings slot, never above the vault', () => {
+test('phone management has its own settings section and a separate setup-only prompt', () => {
   const controls = appElements.filter(({ node }) => node.tag === 'ZentralDeviceLink')
-  assert.equal(controls.length, 1)
-  assert.ok(controls[0].parents.some(p => p.tag === 'WardenSettingsDialog'))
-  assert.ok(elements(settings.template.content).some(({ node }) => node.tag === 'slot'
-    && node.props.some(p => p.name === 'name' && p.value?.content === 'deviceLink')))
+  assert.equal(controls.length, 2)
+  assert.equal(controls.filter(({ parents }) => parents.some(p => p.tag === 'WardenSettingsDialog')).length, 1)
+  const slot = elements(settings.template.content).find(({ node }) => node.tag === 'slot'
+    && node.props.some(p => p.name === 'name' && p.value?.content === 'deviceLink'))
+  assert.ok(slot.parents.some(p => p.tag === 'section' && p.props.some(a => a.value?.content.includes('bw-warden-settings__phone'))))
   assert.equal(elements(link.template.content).some(({ node }) => node.tag === 'NcNoteCard'), false)
+})
+
+test('setup prompt only mounts after manual master-password unlock and completed vault loading', async () => {
+  const ready = { zentralClient: { available: true }, masterPasswordForPhone: true,
+    vaultProfile: { Id: 'synthetic-user' }, loading: false, sessionExpired: false, showWardenSettings: false }
+  assert.match(await renderFragment(setupPrompt.loc.source, ready), /data-phone-settings/)
+  for (const blocked of [{ zentralClient: null }, { zentralClient: { available: false } },
+    { masterPasswordForPhone: false }, { vaultProfile: {} }, { loading: true },
+    { sessionExpired: true }, { showWardenSettings: true }]) {
+    assert.doesNotMatch(await renderFragment(setupPrompt.loc.source, { ...ready, ...blocked }), /data-phone-settings/)
+  }
 })
 
 for (const client of [null, { available: false }]) {
@@ -94,14 +108,14 @@ test('opening import closes settings without stacking dialogs and respects activ
   }
 })
 
-function fixture(request, { masterPasswordVerified = true, clientAvailable = true } = {}) {
+function fixture(request, { masterPasswordVerified = true, clientAvailable = true, setupPrompt = false } = {}) {
   const mounted = []; const beforeUnmount = []; const emitted = []; const calls = []
   const client = { available: clientAvailable, request: async (...args) => { calls.push(args[0]); return request(...args) } }
   const source = link.scriptSetup.content.replace(/^import[^\n]*\n/gm, '')
   const build = Function('ref', 'computed', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 't', 'getZentralUnlockClient',
-    `${source}; return {supported,bound,requiresRelink,busy,notice,message,run};`)
+    `${source}; return {supported,bound,requiresRelink,busy,notice,message,visible,run};`)
   const state = build(Vue.ref, Vue.computed, cb => mounted.push(cb), cb => beforeUnmount.push(cb),
-    () => ({ masterPasswordVerified, userKey: {} }), () => event => emitted.push(event),
+    () => ({ masterPasswordVerified, setupPrompt, userKey: {} }), () => event => emitted.push(event),
     (_, value) => value, () => client)
   return { state, calls, emitted, mount: () => mounted[0](), unmount: () => beforeUnmount[0]() }
 }
@@ -170,4 +184,56 @@ test('opening settings reads a fresh binding status without changing it', async 
   assert.equal(f.state.bound.value, true)
   assert.deepEqual(f.calls, ['capabilities', 'status'])
   assert.deepEqual(f.emitted, [])
+})
+
+test('unbound phone setup becomes visible after a supported fresh status read, without automatic enrollment', async () => {
+  const f = fixture(async () => ({ ...status }), { setupPrompt: true })
+  assert.equal(f.state.visible.value, false)
+  await f.mount()
+  assert.equal(f.state.visible.value, true)
+  assert.deepEqual(f.calls, ['capabilities', 'status'])
+  assert.deepEqual(f.emitted, [])
+})
+
+test('setup stays hidden for bound phones, changed bindings, unsupported apps and missing password proof', async () => {
+  for (const [result, options] of [
+    [{ bound: true, requiresRelink: false }, {}],
+    [{ bound: false, requiresRelink: true }, {}],
+    [status, { clientAvailable: false }],
+    [status, { masterPasswordVerified: false }],
+  ]) {
+    const f = fixture(async () => result, { setupPrompt: true, ...options })
+    await f.mount()
+    assert.equal(f.state.visible.value, false)
+    assert.equal(f.calls.includes('enroll'), false)
+  }
+})
+
+test('explicit successful setup immediately hides its prompt even when the follow-up status fails', async () => {
+  let enrolled = false
+  const f = fixture(async operation => {
+    if (operation === 'enroll') { enrolled = true; return { bound: true } }
+    if (enrolled) throw Object.assign(new Error('synthetic timeout'), { code: 'CONTEXT_EXPIRED' })
+    return { ...status }
+  }, { setupPrompt: true })
+  await f.mount()
+  assert.equal(f.state.visible.value, true)
+  await f.state.run('enroll')
+  assert.equal(f.state.visible.value, false)
+  assert.deepEqual(f.emitted, ['linked'])
+  assert.deepEqual(f.calls, ['capabilities', 'status', 'enroll', 'status'])
+})
+
+test('cancelling native setup leaves the prompt available and makes no key or account change', async () => {
+  const f = fixture(async operation => {
+    if (operation === 'enroll') throw Object.assign(new Error('synthetic cancel'), { code: 'CANCELLED' })
+    return { ...status }
+  }, { setupPrompt: true })
+  await f.mount()
+  await f.state.run('enroll')
+  assert.equal(f.state.visible.value, true)
+  assert.equal(f.state.bound.value, false)
+  assert.equal(f.state.notice.value, '')
+  assert.deepEqual(f.emitted, [])
+  assert.deepEqual(f.calls, ['capabilities', 'status', 'enroll'])
 })

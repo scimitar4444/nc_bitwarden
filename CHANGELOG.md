@@ -48,6 +48,9 @@ All notable changes to Warden are documented in this file.
   including a regression for locked startup and repeated lock/login cycles
 - Give phone search result counts and their arrow independent, non-shrinking
   space, and omit the redundant phone logout action
+- Offer the personal-phone connection prominently after a master-password unlock
+  and a fully loaded vault, until the local phone is connected; keep explicit
+  native consent and move connection management into its own settings section
 
 - Import Chrome CSV password exports directly in Warden into the personal vault
 - Browser-only UTF-8 CSV processing with BOM, quoted commas, escaped quotes and

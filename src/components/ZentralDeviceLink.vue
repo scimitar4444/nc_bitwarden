@@ -1,6 +1,14 @@
 <template>
-  <div v-if="supported" class="bw-device-link">
-    <h4>{{ t('nc_bitwarden', 'Personal phone') }}</h4>
+  <div
+    v-if="visible"
+    class="bw-device-link"
+    :class="{ 'bw-device-link--setup': setupPrompt }"
+  >
+    <h3>
+      {{ setupPrompt
+        ? t('nc_bitwarden', 'Connect this phone to your vault')
+        : t('nc_bitwarden', 'Personal phone') }}
+    </h3>
     <p>{{ message }}</p>
     <NcButton
       v-if="!bound && !requiresRelink"
@@ -31,6 +39,7 @@ import { getZentralUnlockClient } from '../services/zentralUnlock.js'
 const props = defineProps({
   userKey: { type: Object, required: true },
   masterPasswordVerified: { type: Boolean, default: false },
+  setupPrompt: { type: Boolean, default: false },
 })
 const emit = defineEmits(['linked'])
 const supported = ref(false)
@@ -40,9 +49,12 @@ const busy = ref(false)
 const notice = ref('')
 const client = getZentralUnlockClient()
 let active = true
+const visible = computed(() => supported.value && (!props.setupPrompt
+  || (props.masterPasswordVerified && !bound.value && !requiresRelink.value)))
 const message = computed(() => {
   if (requiresRelink.value) return t('nc_bitwarden', 'Unlock with the master password and reconnect this phone.')
   if (bound.value) return t('nc_bitwarden', 'This phone is connected to your vault.')
+  if (props.setupPrompt) return t('nc_bitwarden', 'Connect once so Zentral can unlock this vault on this phone. Keep your master password safe.')
   return props.masterPasswordVerified
     ? t('nc_bitwarden', 'You can connect this personal phone after unlocking with the master password.')
     : t('nc_bitwarden', 'Unlock with the master password before connecting this phone.')
@@ -106,8 +118,23 @@ onBeforeUnmount(() => { active = false })
   border-bottom: 1px solid var(--color-border);
 }
 
-.bw-device-link h4,
+.bw-device-link h3,
 .bw-device-link p {
   margin: 0 0 0.5rem;
+}
+
+.bw-device-link--setup {
+  flex: 0 0 auto;
+  padding: 0.65rem 0.75rem;
+  margin: 0;
+  background: var(--color-primary-element-light);
+}
+
+.bw-device-link--setup h3 {
+  font-size: 1rem;
+}
+
+.bw-device-link--setup p {
+  font-size: 0.875rem;
 }
 </style>
