@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import './l10n.js'
 import './main.css'
 import App from './App.vue'
 import {

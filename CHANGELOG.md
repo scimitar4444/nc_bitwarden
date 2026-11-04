@@ -42,6 +42,8 @@ All notable changes to Warden are documented in this file.
 
 ### Added
 
+- Register the German catalog bundled with each frontend build before mounting,
+  so an older cached catalog cannot leave phone setup and new settings in English
 - Keep phone settings directly reachable through a gear beside the persistent
   category selector, without opening folder navigation first
 - Keep phone categories beside a visible internal Back/Folders control in list
