@@ -31,18 +31,19 @@ final class ZentralSsoRelayService {
 	}
 
 	public static function isPrototypeClient(string $agent): bool {
-		return preg_match('~(?:^|\s)MissionLebenPortal/[0-9]+\.[0-9]+\.[0-9]+-warden-prototype(?:\s|$)~', $agent) === 1
-			&& preg_match('~(?:^|\s)MissionLebenMode/personal(?:\s|$)~', $agent) === 1;
+		return ZentralNativeClient::isPilot($agent);
 	}
 
 	private function assertClient(string $uid, string $agent): void {
 		if ($uid === '') {
 			throw new \RuntimeException('SESSION_LOCKED', 401);
 		}
-		if (!ZentralUnlockContextService::isUserEnabled($this->config, $uid)
+		$enabled = ZentralNativeClient::isPilot($agent)
+			? ZentralUnlockContextService::isPilotUserEnabled($this->config, $uid)
+			: ZentralUnlockContextService::isReleaseEnabled($this->config);
+		if (!$enabled
 			|| $this->config->getAppValue('nc_bitwarden', 'zentral_sso_relay_enabled', 'no') !== 'yes'
-			|| !self::isPrototypeClient($agent)
-			|| preg_match('~(?:^|\s)MissionLebenWardenRelay/1(?:\s|$)~', $agent) !== 1) {
+			|| !ZentralNativeClient::supportsRelay($agent)) {
 			throw new \RuntimeException('FEATURE_DISABLED', 403);
 		}
 		$this->settings->assertProviderAccessAllowed($uid);

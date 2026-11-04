@@ -31,7 +31,8 @@ final class PageController extends Controller {
 		if (ZentralNativeClient::isApp($userAgent)) {
 			$reason = ZentralNativeClient::notice($userAgent);
 			$enabled = ZentralNativeClient::isPilot($userAgent)
-				&& ZentralUnlockContextService::isUserEnabled($this->config, $this->userId ?? '');
+				? ZentralUnlockContextService::isPilotUserEnabled($this->config, $this->userId ?? '')
+				: ZentralUnlockContextService::isReleaseEnabled($this->config) && ($this->userId ?? '') !== '';
 			if ($reason !== null || !$enabled) {
 				Util::addStyle(AppConstants::APP_ID, 'nc_bitwarden-native-update');
 				$response = new TemplateResponse(AppConstants::APP_ID, 'native-update', [

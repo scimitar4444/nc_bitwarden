@@ -18,7 +18,7 @@ final class ZentralUnlockContextService {
 	}
 
 	public function getContext(string $userId, mixed $challenge): array {
-		if ($this->config->getAppValue(
+		if (!self::isReleaseEnabled($this->config) && $this->config->getAppValue(
 			'nc_bitwarden', 'zentral_unlock_prototype_enabled', 'no',
 		) !== 'yes') {
 			throw new \RuntimeException('FEATURE_DISABLED', 403);
@@ -36,6 +36,13 @@ final class ZentralUnlockContextService {
 			)), '+/', '-_'), '=') !== $challenge) {
 			throw new \RuntimeException('INVALID_REQUEST', 400);
 		}
+		// Reject an absent/foreign SSO owner before settings can lazily create a
+		// device identifier. The resolved provider is independently checked below.
+		$currentProvider = $this->session->get('bw_provider_fingerprint');
+		if (!is_string($currentProvider) || preg_match('/^[a-f0-9]{64}$/D', $currentProvider) !== 1) {
+			throw new \RuntimeException('SESSION_LOCKED', 401);
+		}
+		$this->assertSsoSession($currentProvider, $userId);
 		$this->settings->assertProviderAccessAllowed($userId);
 		$settings = $this->settings->getSettings($userId);
 		if (($settings['sso_enabled'] ?? false) !== true
@@ -89,8 +96,17 @@ final class ZentralUnlockContextService {
 		];
 	}
 
-	/** Explicit pilot scope; missing or malformed configuration always denies. */
+	/** Feature availability only; the authenticated SSO/profile checks remain mandatory. */
 	public static function isUserEnabled(IConfig $config, string $userId): bool {
+		return $userId !== '' && (self::isReleaseEnabled($config) || self::isPilotUserEnabled($config, $userId));
+	}
+
+	public static function isReleaseEnabled(IConfig $config): bool {
+		return $config->getAppValue('nc_bitwarden', 'zentral_unlock_enabled', 'no') === 'yes';
+	}
+
+	/** Old prototype clients remain limited to the original explicit pilot list. */
+	public static function isPilotUserEnabled(IConfig $config, string $userId): bool {
 		if ($userId === '' || $config->getAppValue(
 			'nc_bitwarden', 'zentral_unlock_prototype_enabled', 'no',
 		) !== 'yes') {

@@ -84,6 +84,7 @@ namespace {
 	require __DIR__ . '/../lib/Controller/SsoRelayController.php';
 
 	const AGENT = 'Mozilla/5.0 MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/personal MissionLebenWardenRelay/1';
+	const RELEASE_AGENT = 'MissionLebenPortal/0.26.0 MissionLebenBuild/111 MissionLebenMode/personal MissionLebenEnrollment/personal-employee MissionLebenWardenRelay/1 MissionLebenWardenNative/1 MissionLebenWardenResume/1';
 	final class RelayConfig implements \OCP\IConfig {
 		public array $values = ['zentral_unlock_prototype_enabled' => 'yes', 'zentral_unlock_prototype_users' => '["nc-staff","nc-other"]', 'zentral_sso_relay_enabled' => 'yes'];
 		public function getAppValue(string $app, string $key, string $default): string {
@@ -255,6 +256,24 @@ namespace {
 		denied(fn () => $r->complete('nc-staff', AGENT, $post));
 		check(count($http->calls) === $count, 'Replay causes no provider call');
 	});
+	run('regular release relay retains complete SSO without prior vault context or a new role claim', function () {
+		[$r,$c,$s,,$http] = fixture();
+		$c->values['zentral_unlock_enabled'] = 'yes';
+		$c->values['zentral_unlock_prototype_users'] = '[]';
+		$c->values['zentral_unlock_prototype_enabled'] = 'no';
+		$r->start('nc-staff', RELEASE_AGENT, 1);
+		check($r->complete('nc-staff', RELEASE_AGENT, body($s)) === ['status' => 'complete'], 'Own regular SSO completes');
+		check($s->get('bw_sso_nextcloud_user_id') === 'nc-staff', 'Same owner binding');
+	});
+	foreach ([AGENT, str_replace('Enrollment/personal-employee', 'Enrollment/shared-account-handset', RELEASE_AGENT), str_replace('Native/1', 'Native/2', RELEASE_AGENT)] as $agent) {
+		run('regular rollout cannot widen old prototype list or trust unsupported profile markers', function () use ($agent) {
+			[$r,$c,,, $http] = fixture();
+			$c->values['zentral_unlock_enabled'] = 'yes';
+			$c->values['zentral_unlock_prototype_users'] = '[]';
+			denied(fn () => $r->start('nc-staff', $agent, 1), 'FEATURE_DISABLED', 403);
+			check(!$http->calls, 'No provider fallback or extra access');
+		});
+	}
 	foreach (['zentral_sso_relay_enabled', 'zentral_unlock_prototype_enabled', 'zentral_unlock_prototype_users'] as $key) {
 		run('missing explicit flag/scope ' . $key, function () use ($key) {
 			[$r,$c,,, $h] = fixture();
