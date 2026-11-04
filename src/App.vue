@@ -59,14 +59,6 @@
           </button>
         </div>
 
-        <NcButton
-          v-if="!zentralClient?.available"
-          :disabled="loading || sessionExpired || manualRefreshBlocked"
-          @click="showChromeImport = true"
-        >
-          {{ t('nc_bitwarden', 'Import') }}
-        </NcButton>
-
         <button
           type="button"
           class="bw-interface-mode__refresh"
@@ -359,7 +351,7 @@
     />
 
     <ChromeImportDialog
-      v-if="showChromeImport && isLoggedIn && !zentralClient?.available"
+      v-if="showChromeImport && isLoggedIn"
       :user-key="userKey"
       :account-id="vaultProfile.Id"
       :account-email="sessionAccountEmail"
@@ -375,7 +367,9 @@
       :organizations="organizations"
       :collections="collections"
       :advanced-mode="isAdvancedMode"
+      :import-disabled="loading || sessionExpired || manualRefreshBlocked"
       @close="showWardenSettings = false"
+      @import-chrome="openChromeImport"
       @saved="onPreferencesSaved"
       @password-changed="onMasterPasswordChanged"
     >
@@ -1007,6 +1001,12 @@ async function onPreferencesSaved(preferences) {
     preferences,
   )
 
+}
+
+function openChromeImport() {
+  if (!isLoggedIn.value || loading.value || sessionExpired.value || manualRefreshBlocked.value) return
+  showWardenSettings.value = false
+  showChromeImport.value = true
 }
 
 function onMasterPasswordChanged() {

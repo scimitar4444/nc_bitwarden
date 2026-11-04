@@ -183,13 +183,13 @@ namespace {
 		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3 MissionLebenMode/personal', false],
 		['nc-staff', 'yes', 'MissionLebenPortal/0.25.3-warden-prototype MissionLebenMode/shared', false],
 	] as [$user,$flag,$agent,$pilot]) {
-		runCase('pilot assets preserve normal web and old app entry', function () use ($nonce, $user, $flag, $agent, $pilot) {
+		runCase('pilot assets retain scope with a separate normal settings entry', function () use ($nonce, $user, $flag, $agent, $pilot) {
 			$c = new Config();
 			$c->flag = $flag;
 			\OCP\Util::$scripts = \OCP\Util::$styles = [];
 			$controller = new \OCA\NcBitwarden\Controller\PageController(new Request($nonce, $agent), $c, $user);
 			$controller->index();
-			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-cd591bd21ab0' : 'nc_bitwarden-main';
+			$expected = $pilot ? 'nc_bitwarden-zentral-pilot-5fbffd91a2f3' : 'nc_bitwarden-web-5fbffd91a2f3';
 			check(\OCP\Util::$scripts === [$expected] && \OCP\Util::$styles === [$expected], 'Wrong entry selection');
 		});
 	}

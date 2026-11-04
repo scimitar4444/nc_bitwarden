@@ -27,7 +27,8 @@ All notable changes to Warden are documented in this file.
   PKCE/token checks, TOTP, onboarding and PRF unlock remain supported
 - Move personal-phone connection controls into the security section of Warden
   settings, without a persistent connection banner above the vault
-- Hide Chrome import from the personal app while retaining it in ordinary browsers
+- Move Chrome import from the vault toolbar into Warden settings in both ordinary
+  browsers and the personal app, retaining the existing guarded import flow
 - Keep confirmed phone-connection changes when only the subsequent status refresh fails
 
 ### Added

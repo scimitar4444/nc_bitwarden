@@ -19,6 +19,20 @@
         {{ saveError }}
       </NcNoteCard>
 
+      <section class="bw-warden-settings__section bw-warden-settings__import">
+        <h3>{{ t('nc_bitwarden', 'Import') }}</h3>
+        <p>
+          {{ t('nc_bitwarden', 'Import Chrome CSV passwords into your personal vault.') }}
+        </p>
+        <NcButton
+          variant="secondary"
+          :disabled="importDisabled || saving || changingPassword"
+          @click="$emit('import-chrome')"
+        >
+          {{ t('nc_bitwarden', 'Open import') }}
+        </NcButton>
+      </section>
+
       <section class="bw-warden-settings__section">
         <h3>{{ t('nc_bitwarden', 'Security') }}</h3>
 
@@ -675,6 +689,10 @@ import {
 } from '../services/passkeyPrf.js'
 
 const props = defineProps({
+  importDisabled: {
+    type: Boolean,
+    default: false,
+  },
   preferences: {
     type: Object,
     required: true,
@@ -703,6 +721,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'close',
+  'import-chrome',
   'saved',
   'password-changed',
 ])

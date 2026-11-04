@@ -1,5 +1,7 @@
 {
     "translations": {
+        "Import Chrome CSV passwords into your personal vault.": "Übernimm Zugangsdaten aus einer Chrome-CSV-Datei in deinen persönlichen Tresor.",
+        "Open import": "Import öffnen",
         "Personal phone": "Persönliches Handy",
         "The change was saved. Reopen settings to check the phone connection.": "Die Änderung wurde gespeichert. Öffne die Einstellungen erneut, um die Handyverbindung zu prüfen.",
         "Connect this personal phone": "Dieses persönliche Handy verbinden",

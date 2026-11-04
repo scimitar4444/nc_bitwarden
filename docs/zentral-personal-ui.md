@@ -7,11 +7,13 @@ native status; connection still requires a fresh master-password unlock and
 explicit native confirmation. Disconnect retains the existing native consent
 and verified-context checks.
 
-The personal native app does not show Chrome CSV Import in the main toolbar and
-does not mount an already-open import dialog. This is an interface choice, not
-an authorization rule. Ordinary browsers retain the existing Import action.
-Both UI decisions use the existing build-gated native bridge availability;
-server-side UID, provider and authenticated-context checks remain unchanged.
+Chrome CSV Import is available in Warden settings in both ordinary browsers and
+the personal native app. It no longer appears in either vault toolbar. Opening
+import closes the settings dialog before showing the existing import dialog;
+loading, an expired session or an active vault edit/operation blocks the switch.
+No import rights, size limits, duplicate handling, confirmation or encryption
+rules change. Only the phone-management decision uses the build-gated native
+bridge; server-side UID, provider and authenticated-context checks are unchanged.
 
 A successful enroll/forget acknowledgement describes a committed native change.
 The interface keeps that confirmed state if a subsequent status read fails and
@@ -26,12 +28,13 @@ identifier was added to settings or diagnostic output.
 Regression coverage in `tests/zentralDeviceSettings.test.mjs` renders the actual
 toolbar/dialog template fragments and executes the actual device component
 controller with synthetic native replies. It checks normal/native separation,
-stale import dialogs, settings-only placement, committed mutation plus failed
+settings-only import and guarded dialog switching, committed mutation plus failed
 status refresh, rejected enrollment, master-password proof, duplicate clicks,
 unmount and fresh read-only status on settings entry. These local checks do not
 replace real handset acceptance.
 
 The Nextcloud header is owned by the Android container and is not hidden by
 Warden's server templates or ordinary-browser CSS. Candidate packaging retains
-all previous normal and pilot assets byte-for-byte and selects only a new pilot
-entry. No release/version bump is part of this private UI adjustment.
+all previous normal and pilot assets byte-for-byte and selects separate new
+normal and personal-pilot entries. No release/version bump is part of this
+UI adjustment.

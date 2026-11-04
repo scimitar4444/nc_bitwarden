@@ -23,6 +23,8 @@ const appElements = elements(app.template.content)
 const header = appElements.find(({ node }) => node.props.some(p => p.name === 'class' && p.value?.content === 'bw-interface-mode')).node
 const settingsDialog = appElements.find(({ node }) => node.tag === 'WardenSettingsDialog').node
 const importDialog = appElements.find(({ node }) => node.tag === 'ChromeImportDialog').node
+const importSettings = elements(settings.template.content).find(({ node }) =>
+  node.props.some(p => p.name === 'class' && p.value?.content.includes('bw-warden-settings__import'))).node
 
 async function renderFragment(source, overrides = {}) {
   const render = Function('Vue', compile(source, { mode: 'function', prefixIdentifiers: true }).code)(Vue)
@@ -39,8 +41,9 @@ async function renderFragment(source, overrides = {}) {
       interfaceModeSaving: false, isAdvancedMode: false, showChromeImport: false,
       showWardenSettings: true, isLoggedIn: true, userPreferences: {}, userKey: {}, vaultProfile: {},
       organizations: [], collections: [], sessionAccountEmail: '', masterPasswordForPhone: true,
+      importDisabled: false, saving: false, changingPassword: false,
       setInterfaceMode() {}, refreshVault() {}, clearSessionKey() {}, loadVault() {},
-      onPreferencesSaved() {}, onMasterPasswordChanged() {}, ...overrides,
+      onPreferencesSaved() {}, onMasterPasswordChanged() {}, openChromeImport() {}, ...overrides,
     }), render,
   }))
 }
@@ -55,19 +58,40 @@ test('phone management exists only inside the settings slot, never above the vau
 })
 
 for (const client of [null, { available: false }]) {
-  test(`ordinary browser retains Import and receives no phone settings (${client === null ? 'default build' : 'no native bridge'})`, async () => {
-    assert.match(await renderFragment(header.loc.source, { zentralClient: client }), />Import<\/button>/)
+  test(`ordinary browser uses settings for Import and receives no phone settings (${client === null ? 'default build' : 'no native bridge'})`, async () => {
+    assert.doesNotMatch(await renderFragment(header.loc.source, { zentralClient: client }), />Import<\/button>/)
+    assert.match(await renderFragment(importSettings.loc.source, { zentralClient: client }), /Open import/)
     assert.doesNotMatch(await renderFragment(settingsDialog.loc.source, { zentralClient: client }), /data-phone-settings/)
     assert.match(await renderFragment(importDialog.loc.source, { zentralClient: client, showChromeImport: true }), /data-import-dialog/)
   })
 }
 
-test('personal native app hides Import including a stale import dialog and exposes settings only while usable', async () => {
+test('personal native app also imports from settings and exposes phone management only while usable', async () => {
   const native = { zentralClient: { available: true } }
   assert.doesNotMatch(await renderFragment(header.loc.source, native), />Import<\/button>/)
-  assert.doesNotMatch(await renderFragment(importDialog.loc.source, { ...native, showChromeImport: true }), /data-import-dialog/)
+  assert.match(await renderFragment(importSettings.loc.source, native), /Open import/)
+  assert.match(await renderFragment(importDialog.loc.source, { ...native, showChromeImport: true }), /data-import-dialog/)
   assert.match(await renderFragment(settingsDialog.loc.source, native), /data-phone-settings/)
   assert.doesNotMatch(await renderFragment(settingsDialog.loc.source, { ...native, sessionExpired: true }), /data-phone-settings/)
+})
+
+test('settings import stays disabled while blocked or changing vault settings', async () => {
+  for (const key of ['importDisabled', 'saving', 'changingPassword']) {
+    assert.match(await renderFragment(importSettings.loc.source, { [key]: true }), /<button[^>]*disabled/)
+  }
+})
+
+test('opening import closes settings without stacking dialogs and respects active vault/session guards', () => {
+  const source = app.scriptSetup.content
+  const body = source.slice(source.indexOf('function openChromeImport()'), source.indexOf('\nfunction onMasterPasswordChanged()'))
+  for (const blocked of [null, 'isLoggedIn', 'loading', 'sessionExpired', 'manualRefreshBlocked']) {
+    const state = Object.fromEntries(Object.entries({ isLoggedIn: true, loading: false, sessionExpired: false,
+      manualRefreshBlocked: false, showWardenSettings: true, showChromeImport: false }).map(([k, value]) => [k, Vue.ref(value)]))
+    if (blocked) state[blocked].value = blocked !== 'isLoggedIn'
+    Function(...Object.keys(state), `${body};openChromeImport();`)(...Object.values(state))
+    assert.equal(state.showChromeImport.value, blocked === null)
+    assert.equal(state.showWardenSettings.value, blocked !== null)
+  }
 })
 
 function fixture(request, { masterPasswordVerified = true, clientAvailable = true } = {}) {
