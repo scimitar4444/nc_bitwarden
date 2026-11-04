@@ -46,6 +46,8 @@ function fixture() {
       normalizedSearchTerm: 'example', searchResultsDisabled: false, filtered: [{ id: 'synthetic' }],
       activeCategory: { id: 'all', label: 'All items', icon }, visibleCategories: [], categoryMenu: Vue.ref(null),
       selectedCategory: 'all', selectedFolder: null, selectedCollection: null, categoryCount: () => 1,
+      // Category actions have their own controller regression tests.
+      toggleCategoryMenu() {}, closeCategoryMenu() {},
       showSearchResults() { pane.value = 'items' },
       t: (_, text, params = {}) => text.replace('{count}', params.count),
     }), render,
