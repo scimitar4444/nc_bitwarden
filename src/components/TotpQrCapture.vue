@@ -5,16 +5,6 @@
     </NcButton>
     <NcButton v-if="busy" @click="reset">{{ t('nc_bitwarden', 'Cancel') }}</NcButton>
     <NcNoteCard v-if="message" type="info">{{ message }}</NcNoteCard>
-    <section v-if="preview" aria-live="polite">
-      <strong>{{ t('nc_bitwarden', 'Check scanned account') }}</strong>
-      <p>{{ preview.issuer }} · {{ preview.account }}</p>
-      <p>{{ t('nc_bitwarden', 'Current code') }}: <strong>{{ code }}</strong></p>
-      <p>{{ t('nc_bitwarden', 'Compare this code with the service. The key is only saved when you save the item.') }}</p>
-      <NcButton :disabled="disabled || busy" variant="primary" @click="accept">
-        {{ t('nc_bitwarden', 'Use in this item') }}
-      </NcButton>
-      <NcButton @click="reset">{{ t('nc_bitwarden', 'Discard') }}</NcButton>
-    </section>
   </div>
 </template>
 
@@ -25,7 +15,6 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ZentralTotpScanner } from '../services/zentralTotpScanner.js'
 import { parseScannedTotp } from '../utils/scannedTotp.js'
-import { generateTotpPair } from '../utils/totp.js'
 import { ZENTRAL_LOCK_EVENT } from '../services/zentralUnlock.js'
 
 const props = defineProps({
@@ -37,21 +26,14 @@ const props = defineProps({
 const emit = defineEmits(['accept'])
 const supported = ref(false)
 const busy = ref(false)
-const preview = ref(null)
-const code = ref('')
 const message = ref('')
 const scanner = new ZentralTotpScanner({ view: window, enabled: props.enabled })
 let revision = 0
 let mounted = true
-let timer = null
 
 function reset() {
   revision++
   scanner.cancel()
-  clearInterval(timer)
-  timer = null
-  preview.value = null
-  code.value = ''
   message.value = ''
   busy.value = false
 }
@@ -61,24 +43,21 @@ function onVisibility() {
 }
 
 async function scan() {
-  if (!props.enabled || !props.eligible || props.disabled || busy.value || !supported.value) return
+  if (!mounted || !props.enabled || !props.eligible || props.disabled || busy.value || !supported.value) return
   reset()
   const current = revision
+  const contextKey = props.contextKey
   busy.value = true
   try {
     const result = await scanner.request('scanTotp')
-    if (!mounted || current !== revision || !props.enabled || !props.eligible || props.disabled) return
+    if (!mounted || current !== revision || contextKey !== props.contextKey
+      || !props.enabled || !props.eligible || props.disabled) return
     const parsed = parseScannedTotp(result.uri)
-    const update = async () => {
-      const pair = await generateTotpPair(parsed.uri)
-      if (mounted && current === revision && preview.value) code.value = pair.currentCode
-    }
-    preview.value = parsed
-    await update()
-    if (current === revision) timer = setInterval(() => { update().catch(reset) }, 1000)
+    reset()
+    emit('accept', parsed.uri)
+    message.value = t('nc_bitwarden', 'QR code inserted. Save the item to keep it.')
   } catch (error) {
     if (!mounted || current !== revision) return
-    preview.value = null
     const messages = {
       HOTP_UNSUPPORTED: t('nc_bitwarden', 'This is an HOTP code. Only time-based TOTP codes are supported.'),
       TOTP_MIGRATION_UNSUPPORTED: t('nc_bitwarden', 'This is an authenticator transfer QR code. Scan the single-account TOTP setup code instead.'),
@@ -95,16 +74,10 @@ async function scan() {
   }
 }
 
-function accept() {
-  if (!props.enabled || !props.eligible || props.disabled || busy.value || !preview.value) return
-  emit('accept', preview.value.uri)
-  reset()
-}
-
 watch(() => [props.enabled, props.eligible, props.disabled, props.contextKey], () => {
   reset()
   scanner.enabled = props.enabled
-})
+}, { flush: 'sync' })
 onMounted(async () => {
   window.addEventListener(ZENTRAL_LOCK_EVENT, reset)
   window.addEventListener('pagehide', reset)
@@ -127,5 +100,4 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .bw-totp-capture { display: flex; flex-wrap: wrap; gap: .5rem; }
-.bw-totp-capture section { width: 100%; overflow-wrap: anywhere; }
 </style>

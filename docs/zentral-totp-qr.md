@@ -24,8 +24,9 @@ bridge retains manual input; browsers have no native camera action. The native
 PersonalEmployee/session/access checks below remain mandatory; personal device
 eligibility must not be confused with a restriction on visible vault contents.
 
-Only a local source/package is authorized here: no server/device action,
-installation, IAM change, public push/tag/release or Android APK is performed.
+Deployments require the explicitly authorized scanner pilot and fresh file,
+configuration, Talk, mount, backup and rollback checks. This contract does not
+authorize public push/tag/release, OTA, IAM changes or Android/MDMesh activation.
 
 ## Native scanner contract, version 1
 
@@ -117,45 +118,57 @@ migration batch or arbitrary URL. It does not use the older permissive manual
 parser's integer clamping or algorithm normalization to accept invalid QR data.
 Errors are fixed codes and never include the scanned input.
 
-The preview shows issuer/account and a live current code, never the seed/URI.
-The user checks the service and explicitly chooses “Use in this item”. This
-single action replaces an existing form key without a second browser dialog
-and changes **only `form.totp`**. Repeated clicks after adoption emit nothing. The
-existing item Save action performs the normal encryption and API write; no new
-item, implicit save, clipboard operation or native persistence is introduced.
-Cancel/discard closes the preview and preserves the prior form value. Hiding,
-locking, form/context/eligibility changes clear pending data and invalidate late
-results. JS strings cannot be securely zeroed; references/timers are discarded
-promptly, without persisting the URI outside the existing form draft.
+An explicit click on “Scan TOTP QR code” starts one native capture. A valid
+result is parsed independently again in Warden and immediately emits exactly
+one `accept` event into the current editable own draft. There is no preview,
+second dialog, “Use in this item” or “Discard” step. A quiet translated message
+says “QR code inserted. Save the item to keep it.” without another action.
+
+The form independently checks eligibility, saving/session state and URI again,
+then changes **only `form.totp`**, including replacement of an existing TOTP
+value. No item name, password, ownership or other field changes. The existing
+item Save action remains the only normal encryption/API write. No implicit
+save, clipboard operation or native persistence is introduced.
+
+Cancel, timeout, errors, hiding, locking, navigation and unmount preserve the
+prior form. Item identity/type/organization/collections/personal-folder changes
+invalidate pending results. The context watcher runs synchronously, including
+when a destination changes and changes back in one tick. A revision plus the
+captured context rejects late results before parsing/adoption. Starting B after
+cancelling A prevents a late A result/finally from adopting or clearing B's busy
+state. No URI/code preview or timer is retained outside the normal form draft.
 
 ## Local verification and remaining acceptance
 
 Tests execute the real QR parser, bridge client, component and form adoption
 handler with synthetic QR values. They check optional native support without
-any personal-vault marker, allowed personal drafts, existing organization items,
-read-only/degraded forms, changed destinations, manual fallback, strict URI
-validation, error schemas, lifecycle/timeout/cancellation, no adoption before
-the explicit action and exactly one immediate draft-only adoption without a
-browser confirmation. Existing SSO, onboarding, key/resume, relay, import and
+any personal-vault marker, own editable targets, organization/read-only/expired/
+saving/degraded forms, destination changes, manual fallback, strict URI
+validation, error schemas and lifecycle/timeout/cancellation. An explicit scan
+emits nothing while pending, emits once directly on valid success and never
+emits on invalid/cancelled/stale results. No extra acceptance action or automatic
+Save is present. Existing SSO, onboarding, key/resume, relay, import and
 navigation suites remain required, together with l10n, ESLint, source/built
-preflight, PHP syntax/coding standard, Psalm and web/native builds.
+preflight, PHP syntax and web/native builds.
 
-The complete local update archive retains all 156 JS/CSS assets of the last
-confirmed 193-file scanner-only deployment byte-for-byte, selects new aliases and includes
-no personal-scope implementation. It is assembled from that already verified
-local snapshot, without treating it as a fresh production readback. The smaller
-standalone package is not a drop-in replacement for a production folder that
-contains older immutable assets.
+The complete update archive retains all 172 JS/CSS assets of the last confirmed
+209-file `e813f4e` deployment byte-for-byte, selects fresh aliases and includes
+no personal-scope implementation. Fresh productive checks are required before
+installation. The smaller standalone package cannot blindly replace a folder
+that contains older immutable assets.
 
-The Android owner reports real TCL acceptance of camera, QR reading, draft
-adoption, explicit Save and reopen with a running TOTP code on app 0.27.0/112
-(source `2321e3d28ce54671883a2d8a7bc43a8f7ed11c87`). The first camera permission
-prompt interrupts that attempt; a second explicit scan works. No vault content,
-seeds or generated codes are retained in the evidence.
+The Android owner reports prior real TCL acceptance of camera, QR reading,
+draft adoption, explicit Save and reopen with a running TOTP code on app
+0.27.0/112 source `2321e3d28ce54671883a2d8a7bc43a8f7ed11c87`. The first camera
+permission prompt interrupts that attempt; a second explicit scan works.
+Current installed Android source `366e3d11b2b0d8d83f1244883f04b2c1a0ad09e7`
+adds a separate visible Cancel footer and rejects queued decoder frames after
+cancellation. The user confirmed that Cancel is visible; actual camera closure
+and screen-off are not separately confirmed. Native bridge version 1 and server
+access gates are unchanged; this Warden update needs no new Android build.
 
-Still open on the handset: adoption without the second dialog after this
-update, discard with intact form data, and camera closure on cancel/screen-off.
-Browser/shared
-vault and old 0.26 compatibility must also be accepted on real clients. Local
-checks cannot prove hardware behavior. Production installation and publication
-remain separate actions after coordination.
+Still open on the handset: the new direct scan-to-draft behavior, explicit Save
+and reopen with this behavior, Cancel preserving the existing draft, and camera
+closure on Cancel/screen-off. Browser/shared vault and old 0.26 compatibility
+also require real-client acceptance. Local checks cannot prove hardware
+behavior. No seeds, generated codes or vault contents are retained in evidence.

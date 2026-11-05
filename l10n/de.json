@@ -4,6 +4,7 @@
         "Access could not be verified. Try again. Your form remains unchanged.": "Der Zugriff konnte nicht geprüft werden. Versuche es erneut. Dein Formular bleibt unverändert.",
         "Scanning…": "Wird gescannt …",
         "Scan TOTP QR code": "TOTP-QR-Code scannen",
+        "QR code inserted. Save the item to keep it.": "QR-Code eingefügt. Noch speichern.",
         "Check scanned account": "Gescanntes Konto prüfen",
         "Compare this code with the service. The key is only saved when you save the item.": "Vergleiche den Code mit dem Dienst. Der Schlüssel wird erst gespeichert, wenn du den Eintrag speicherst.",
         "Use in this item": "In diesen Eintrag übernehmen",

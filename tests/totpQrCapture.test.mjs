@@ -152,23 +152,23 @@ test('oversized UTF-8 native replies are rejected before parsing/adoption', asyn
 
 const descriptor = parse(readFileSync(new URL('../src/components/TotpQrCapture.vue', import.meta.url), 'utf8')).descriptor
 function componentFixture(request = async operation => operation === 'capabilities' ? { scanTotp: true } : { uri }, { available = true } = {}) {
-  const mounted = []; const unmounted = []; const watches = []; const events = []
+  const mounted = []; const unmounted = []; const stops = []; const events = []
   const view = new EventTarget(); const document = new EventTarget(); document.visibilityState = 'visible'
   let cancellations = 0
   const client = { available, request, cancel() { cancellations++ }, dispose() {} }
-  const props = { enabled: true, eligible: true, disabled: false, contextKey: 'own-synthetic-item' }
+  const props = Vue.reactive({ enabled: true, eligible: true, disabled: false, contextKey: 'own-synthetic-item' })
+  const draft = { totp: 'previous-manual-value', name: 'synthetic title', password: 'synthetic password' }
   const source = descriptor.scriptSetup.content.replace(/^import[^\n]*\n/gm, '')
   const state = Function('ref', 'watch', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 't',
-    'ZentralTotpScanner', 'parseScannedTotp', 'generateTotpPair', 'ZENTRAL_LOCK_EVENT',
-    'window', 'document', 'setInterval', 'clearInterval',
-    `${source};return {scan,reset,accept,preview,code,busy,supported,message};`)(
-    Vue.ref, (_, cb) => watches.push(cb), cb => mounted.push(cb), cb => unmounted.push(cb), () => props,
-    () => (...args) => events.push(args), (_, text) => text, function () { return client },
-    parseScannedTotp, async () => ({ currentCode: '123456' }), ZENTRAL_LOCK_EVENT,
-    view, document, () => 1, () => {},
+    'ZentralTotpScanner', 'parseScannedTotp', 'ZENTRAL_LOCK_EVENT', 'window', 'document',
+    `${source};return {scan,reset,busy,supported,message};`)(
+    Vue.ref, (source, cb, options) => stops.push(Vue.watch(source, cb, options)),
+    cb => mounted.push(cb), cb => unmounted.push(cb), () => props,
+    () => (...args) => { events.push(args); if (args[0] === 'accept') draft.totp = args[1] },
+    (_, text) => text, function () { return client }, parseScannedTotp, ZENTRAL_LOCK_EVENT, view, document,
   )
-  return { state, props, events, view, document, watches, mount: () => mounted[0](),
-    unmount: () => unmounted[0](), cancellations: () => cancellations }
+  return { state, props, events, draft, view, document, mount: () => mounted[0](),
+    unmount: () => { unmounted[0](); stops.forEach(stop => stop()) }, cancellations: () => cancellations }
 }
 
 test('ordinary browsers and old clients without a scanner keep manual entry with no camera or capability request', async () => {
@@ -196,45 +196,111 @@ test('an explicit unsupported capability keeps the manual field usable and never
   f.unmount()
 })
 
-test('QR preview adopts exactly once on explicit acceptance without a second dialog; Save stays separate', async () => {
-  const f = componentFixture(); await f.mount()
-  await f.state.scan()
-  assert.equal(f.state.preview.value.account, 'synthetic@example.test')
-  assert.equal(f.state.code.value, '123456')
+test('one explicit scan inserts a valid QR exactly once directly into the draft; Save stays separate', async () => {
+  let complete; let scans = 0
+  const f = componentFixture(operation => {
+    if (operation === 'capabilities') return Promise.resolve({ scanTotp: true })
+    scans++; return new Promise(resolve => { complete = resolve })
+  })
+  await f.mount()
   assert.deepEqual(f.events, [])
-  // No browser confirm is provided: one explicit Adopt action must suffice.
-  f.state.accept()
-  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
-  assert.equal(f.state.preview.value, null)
-  assert.equal(f.state.code.value, '')
-  f.state.accept()
-  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
-  assert.doesNotMatch(descriptor.scriptSetup.content, /\bconfirm\s*\(|VaultwardenApi|clipboard|localStorage|sessionStorage|console\./u)
-  assert.doesNotMatch(descriptor.template.content, /preview\.uri|secret|seed/u)
-  f.unmount()
-})
-
-test('closing/changing the form or locking discards QR state without writing or adopting late data', async () => {
-  let complete
-  const f = componentFixture(operation => operation === 'capabilities' ? Promise.resolve({ scanTotp: true })
-    : new Promise(resolve => { complete = resolve }))
-  await f.mount(); const pending = f.state.scan()
-  f.props.contextKey = 'another-item'; f.watches[0]()
+  const before = { ...f.draft }; const pending = f.state.scan()
+  assert.deepEqual(f.draft, before)
+  await f.state.scan() // A second click while capture is pending cannot start another scan.
+  assert.equal(scans, 1); assert.deepEqual(f.events, [])
   complete({ uri }); await pending
-  assert.equal(f.state.preview.value, null); assert.deepEqual(f.events, [])
+  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
+  assert.deepEqual(f.draft, { ...before, totp: parseScannedTotp(uri).uri })
+  complete({ uri }); await Promise.resolve()
+  assert.equal(f.events.length, 1)
+  assert.equal(f.state.busy.value, false)
+  assert.equal(f.state.message.value, 'QR code inserted. Save the item to keep it.')
+  assert.doesNotMatch(descriptor.scriptSetup.content, /\bconfirm\s*\(|VaultwardenApi|clipboard|localStorage|sessionStorage|console\./u)
+  assert.doesNotMatch(descriptor.template.content, /preview|secret|seed|@click="accept"|Use in this item|Discard/u)
   f.unmount()
-  const g = componentFixture(); await g.mount(); await g.state.scan()
-  g.view.dispatchEvent(new Event(ZENTRAL_LOCK_EVENT))
-  assert.equal(g.state.preview.value, null); assert.equal(g.state.code.value, ''); assert.deepEqual(g.events, [])
-  g.unmount()
 })
 
-test('read-only or expired form cannot scan or accept a preview', async () => {
-  const f = componentFixture(); await f.mount(); await f.state.scan()
-  f.props.eligible = false; f.state.accept(); assert.deepEqual(f.events, [])
-  f.props.eligible = true; f.props.disabled = true; f.state.accept(); assert.deepEqual(f.events, [])
-  f.state.reset(); await f.state.scan(); assert.equal(f.state.preview.value, null)
-  f.unmount()
+for (const lifecycle of ['cancel', 'pagehide', 'hidden', ZENTRAL_LOCK_EVENT, 'unmount']) {
+  test(`direct scan rejects a late result after ${lifecycle} and preserves every draft field`, async () => {
+    let complete
+    const f = componentFixture(operation => operation === 'capabilities' ? Promise.resolve({ scanTotp: true })
+      : new Promise(resolve => { complete = resolve }))
+    await f.mount(); const before = { ...f.draft }; const pending = f.state.scan()
+    if (lifecycle === 'cancel') f.state.reset()
+    else if (lifecycle === 'unmount') f.unmount()
+    else if (lifecycle === 'hidden') {
+      f.document.visibilityState = 'hidden'; f.document.dispatchEvent(new Event('visibilitychange'))
+    } else f.view.dispatchEvent(new Event(lifecycle))
+    complete({ uri }); await pending
+    assert.deepEqual(f.events, []); assert.deepEqual(f.draft, before)
+    assert.equal(f.state.message.value, ''); assert.ok(f.cancellations() >= 2)
+    if (lifecycle !== 'unmount') f.unmount()
+  })
+}
+
+for (const [scenario, change] of [
+  ['readonly/owner change', f => { f.props.eligible = false }],
+  ['saving/session expiry', f => { f.props.disabled = true }],
+  ['native disabled', f => { f.props.enabled = false }],
+  ['item change', f => { f.props.contextKey = 'another-item' }],
+  ['destination change and back in the same tick', f => {
+    const prior = f.props.contextKey; f.props.contextKey = 'another-personal-folder'; f.props.contextKey = prior
+  }],
+]) {
+  test(`pending direct scan cannot adopt after ${scenario}`, async () => {
+    let complete
+    const f = componentFixture(operation => operation === 'capabilities' ? Promise.resolve({ scanTotp: true })
+      : new Promise(resolve => { complete = resolve }))
+    await f.mount(); const before = { ...f.draft }; const pending = f.state.scan()
+    change(f); complete({ uri }); await pending
+    assert.deepEqual(f.events, []); assert.deepEqual(f.draft, before)
+    f.unmount()
+  })
+}
+
+test('ineligible, expired/saving and unmounted forms cannot start a scan', async () => {
+  for (const change of [f => { f.props.eligible = false }, f => { f.props.disabled = true }, f => f.unmount()]) {
+    let scans = 0
+    const f = componentFixture(async operation => {
+      if (operation === 'capabilities') return { scanTotp: true }
+      scans++; return { uri }
+    })
+    await f.mount(); change(f); await f.state.scan()
+    assert.equal(scans, 0); assert.deepEqual(f.events, [])
+    f.unmount()
+  }
+})
+
+for (const code of ['CANCELLED', 'STALE_REQUEST', 'SCAN_TIMEOUT', 'PERMISSION_DENIED', 'SESSION_LOCKED', 'INVALID_TOTP_QR']) {
+  test(`failed direct scan ${code} leaves the existing draft intact`, async () => {
+    const f = componentFixture(async operation => {
+      if (operation === 'capabilities') return { scanTotp: true }
+      throw Object.assign(new Error(code), { code })
+    })
+    await f.mount(); const before = { ...f.draft }; await f.state.scan()
+    assert.deepEqual(f.events, []); assert.deepEqual(f.draft, before)
+    assert.equal(f.state.busy.value, false); f.unmount()
+  })
+}
+
+test('independent component parsing rejects an invalid QR even if the native client returns it', async () => {
+  const f = componentFixture(async operation => operation === 'capabilities' ? { scanTotp: true }
+    : { uri: 'https://foreign.test/?secret=private-input' })
+  await f.mount(); const before = { ...f.draft }; await f.state.scan()
+  assert.deepEqual(f.events, []); assert.deepEqual(f.draft, before)
+  assert.equal(f.state.message.value, 'This QR code is not a supported TOTP setup code.'); f.unmount()
+})
+
+test('cancel A then scan B: a late A result cannot adopt or clear the busy state for B', async () => {
+  const complete = []
+  const f = componentFixture(operation => operation === 'capabilities' ? Promise.resolve({ scanTotp: true })
+    : new Promise(resolve => complete.push(resolve)))
+  await f.mount(); const a = f.state.scan(); f.state.reset(); const b = f.state.scan()
+  complete[0]({ uri }); await a
+  assert.deepEqual(f.events, []); assert.equal(f.state.busy.value, true)
+  complete[1]({ uri }); await b
+  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
+  assert.equal(f.state.busy.value, false); f.unmount()
 })
 
 test('application access denial/unavailability keeps the draft untouched and offers no automatic retry', async () => {
@@ -246,7 +312,6 @@ test('application access denial/unavailability keeps the draft untouched and off
     })
     await f.mount(); await f.state.scan()
     assert.equal(scans, 1)
-    assert.equal(f.state.preview.value, null)
     assert.deepEqual(f.events, [])
     assert.match(f.state.message.value, code === 'APP_ACCESS_DENIED' ? /was denied/ : /could not be verified/)
     f.unmount()

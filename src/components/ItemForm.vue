@@ -538,7 +538,7 @@
               :enabled="totpScannerEnabled"
               :eligible="qrCaptureEligible"
               :disabled="saving || sessionExpired"
-              :context-key="item?.id || 'new'"
+              :context-key="qrCaptureContextKey"
               @accept="acceptScannedTotp"
             />
           </template>
@@ -677,7 +677,7 @@
                 :enabled="totpScannerEnabled"
                 :eligible="qrCaptureEligible"
                 :disabled="saving || sessionExpired"
-                :context-key="item?.id || 'new'"
+                :context-key="qrCaptureContextKey"
                 @accept="acceptScannedTotp"
               />
             </div>
@@ -1611,6 +1611,11 @@ const qrCaptureEligible = computed(() => props.totpScannerEnabled && canCaptureT
   item: props.item, type: selectedType.value, organizationId: form.organizationId,
   collectionIds: form.collectionIds, headless: props.headless,
 }))
+
+const qrCaptureContextKey = computed(() => JSON.stringify([
+  props.item?.id ?? props.item?.Id ?? 'new', selectedType.value,
+  form.organizationId, form.collectionIds, form.folderId,
+]))
 
 function acceptScannedTotp(uri) {
   if (!qrCaptureEligible.value || saving.value || props.sessionExpired) return
