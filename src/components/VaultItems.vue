@@ -157,6 +157,7 @@
           </button>
 
           <button
+            v-if="!personalOnly"
             type="button"
             :disabled="
               selectedCount === 0
@@ -542,6 +543,7 @@ import CheckboxMultipleMarkedOutlineIcon from 'vue-material-design-icons/Checkbo
 import SortVariantIcon from 'vue-material-design-icons/SortVariant.vue'
 
 const props = defineProps({
+  personalOnly: { type: Boolean, default: false },
   items: {
     type: Array,
     default: () => [],

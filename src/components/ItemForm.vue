@@ -137,7 +137,7 @@
             class="bw-form__field"
           />
 
-          <div class="bw-form__field">
+          <div v-if="!personalOnly" class="bw-form__field">
             <label
               class="bw-form__label"
               for="bw-item-organization"
@@ -166,7 +166,7 @@
           </div>
 
           <NcNoteCard
-            v-if="selectedType === 5 && form.organizationId"
+            v-if="!personalOnly && selectedType === 5 && form.organizationId"
             type="warning"
             class="bw-form__ssh-organization-warning"
           >
@@ -179,7 +179,7 @@
           </NcNoteCard>
 
           <div
-            v-if="form.organizationId"
+            v-if="!personalOnly && form.organizationId"
             class="bw-form__field"
           >
             <label
@@ -532,6 +532,14 @@
               class="bw-form__field"
               autocomplete="off"
             />
+
+            <TotpQrCapture
+              v-if="!advancedMode && personalOnly && !headless"
+              :eligible="qrCaptureEligible"
+              :disabled="saving || sessionExpired"
+              :context-key="item?.id || 'new'"
+              @accept="acceptScannedTotp"
+            />
           </template>
 
           <template v-if="selectedType === 3">
@@ -663,6 +671,13 @@
                   )
                 }}
               </p>
+              <TotpQrCapture
+                v-if="advancedMode && personalOnly && !headless"
+                :eligible="qrCaptureEligible"
+                :disabled="saving || sessionExpired"
+                :context-key="item?.id || 'new'"
+                @accept="acceptScannedTotp"
+              />
             </div>
 
             <div class="bw-form__passkeys">
@@ -1006,6 +1021,7 @@
 </template>
 
 <script setup>
+import TotpQrCapture from './TotpQrCapture.vue'
 import PasswordGenerator from './PasswordGenerator.vue'
 import SshKeyGenerator from './SshKeyGenerator.vue'
 import AttachmentManager from './AttachmentManager.vue'
@@ -1033,6 +1049,7 @@ import CreditCardOutlineIcon from 'vue-material-design-icons/CreditCardOutline.v
 import IdentityOutlineIcon from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
+import { isPersonalItem } from '../utils/vaultScope.js'
 import { VaultwardenApi } from '../services/api.js'
 import {
   decryptCipher,
@@ -1051,6 +1068,8 @@ import {
 } from '../utils/ownerTransfer.js'
 
 const props = defineProps({
+  personalOnly: { type: Boolean, default: false },
+  sessionExpired: { type: Boolean, default: false },
   userKey: { type: Object, required: true },
   vaultUserId: { type: String, required: true },
   item: { type: Object, default: null },
@@ -1585,7 +1604,17 @@ const availableCollections = computed(() => props.collections.filter(collection 
 const selectedCollections = computed(() => availableCollections.value.filter(collection => collectionIsSelected(collection.id)))
 const collectionResults = computed(() => availableCollections.value.filter(collection => !collectionIsSelected(collection.id)).filter(collection => !collection.readOnly).filter(collection => collectionMatchesQuery(collection, collectionSearch.value)))
 
+const qrCaptureEligible = computed(() => props.personalOnly
+  && Number(selectedType.value) === 1 && !props.headless && !passwordRestricted.value
+  && !props.item?.decryptionFailed && props.item?.edit !== false
+  && (!props.item?.id || isPersonalItem(props.item)))
+
+function acceptScannedTotp(uri) {
+  if (qrCaptureEligible.value && !saving.value && !props.sessionExpired) form.totp = uri
+}
+
 const canSave = computed(() => {
+  if (props.personalOnly && (form.organizationId || form.collectionIds.length || (props.item?.id && !isPersonalItem(props.item)))) return false
   if (!form.name.trim() || fieldEditor.open || invalidLinkedFieldCount.value > 0) return false
   if (form.organizationId && targetCollectionIds().length === 0) return false
   if (selectedType.value === 5) {

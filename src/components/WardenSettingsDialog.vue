@@ -280,7 +280,7 @@
             </select>
           </div>
 
-          <div class="bw-warden-settings__field">
+          <div v-if="!personalOnly" class="bw-warden-settings__field">
             <label for="bw-navigation-mode">
               {{
                 t(
@@ -336,7 +336,7 @@
         <h3>{{ t('nc_bitwarden', 'New items') }}</h3>
 
         <div class="bw-warden-settings__grid">
-          <div class="bw-warden-settings__field">
+          <div v-if="!personalOnly" class="bw-warden-settings__field">
             <label for="bw-default-target">
               {{ t('nc_bitwarden', 'Default destination') }}
             </label>
@@ -394,7 +394,7 @@
         </div>
 
         <div
-          v-if="form.default_target_mode === 'fixed'"
+          v-if="!personalOnly && form.default_target_mode === 'fixed'"
           class="bw-warden-settings__grid"
         >
           <div class="bw-warden-settings__field">
@@ -694,6 +694,7 @@ import {
 } from '../services/passkeyPrf.js'
 
 const props = defineProps({
+  personalOnly: { type: Boolean, default: false },
   importDisabled: {
     type: Boolean,
     default: false,

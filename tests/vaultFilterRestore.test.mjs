@@ -15,7 +15,7 @@ function fixture() {
     { id: 'plain', name: 'Synthetic login', login: {} },
     { id: 'otp', name: 'Synthetic TOTP', login: { totp: 'synthetic-only' } },
   ] }
-  const dependencies = { userKey, items, visibleItems, activeFilterLabel, vaultRevision: ref(1), isLoggedIn: ref(true), loading: ref(false),
+  const dependencies = { personalOnly: false, userKey, items, visibleItems, activeFilterLabel, vaultRevision: ref(1), isLoggedIn: ref(true), loading: ref(false),
     vaultProfile: ref({}), organizations: ref([]), organizationKeys: ref({}), folders: ref([]), collections: ref([]),
     restoreSelectedItemPending: ref(false), restoreSelectedItemFromStorage() {},
     VaultwardenApi: { sync: async () => sync }, toPascal: value => value, CIPHER_DECRYPT_CONCURRENCY: 16,

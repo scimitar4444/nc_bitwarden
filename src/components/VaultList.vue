@@ -8,7 +8,7 @@
             for="bw-vault-global-search"
             class="bw-vault__global-search-label"
           >
-            {{ t('nc_bitwarden', 'Global search') }}
+            {{ personalOnly ? t('nc_bitwarden', 'Personal vault') : t('nc_bitwarden', 'Global search') }}
           </label>
           <button
             v-if="normalizedSearchTerm"
@@ -44,7 +44,7 @@
             id="bw-vault-global-search"
             v-model="search"
             type="text"
-            :placeholder="t('nc_bitwarden', 'Search all vault items…')"
+            :placeholder="personalOnly ? t('nc_bitwarden', 'Search personal vault…') : t('nc_bitwarden', 'Search all vault items…')"
             autocomplete="off"
             @keydown.enter.prevent="showSearchResults"
           >
@@ -61,6 +61,7 @@
           </button>
 
           <div
+            v-if="!personalOnly"
             class="bw-vault__scope-switch"
             role="group"
             :aria-label="t('nc_bitwarden', 'Search scope')"
@@ -362,7 +363,7 @@
       </div>
 
       <!-- Organisation-Sammlungen -->
-      <div class="bw-vault__folders">
+      <div v-if="!personalOnly" class="bw-vault__folders">
         <div class="bw-vault__section-heading">
           <button
             v-if="hasNestedCollections"
@@ -671,6 +672,7 @@ import {
 } from '../utils/vaultSearch.js'
 
 const props = defineProps({
+  personalOnly: { type: Boolean, default: false },
   searchTarget: {
     type: String,
     default: '',
@@ -770,10 +772,10 @@ function initialNavigationMode() {
 }
 
 const NAVIGATION_STATE_STORAGE_KEY =
-  'nc_bitwarden.navigation_sections.v1'
+  'nc_bitwarden.navigation_sections.v1' + (props.personalOnly ? '.personal' : '')
 
 const NAVIGATION_SELECTION_STORAGE_KEY =
-  'nc_bitwarden.navigation_selection.v1'
+  'nc_bitwarden.navigation_selection.v1' + (props.personalOnly ? '.personal' : '')
 
 function readStoredNavigationSections() {
   if (typeof window === 'undefined') {
@@ -997,7 +999,7 @@ function readStoredNavigationSelection() {
 }
 
 const search = ref('')
-const searchScope = ref('both')
+const searchScope = ref(props.personalOnly ? 'personal' : 'both')
 const selectedFolder = ref(null)
 const selectedCollection = ref(null)
 const selectedCategory = ref(initialCategory())

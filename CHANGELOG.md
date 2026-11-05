@@ -6,6 +6,13 @@ All notable changes to Warden are documented in this file.
 
 ### Personal-phone access through Zentral
 
+- Prepare a personal-only native vault view with response projection before
+  delivery/decryption and guarded personal cipher/attachment operations; keep
+  authorized organizations available in ordinary browsers and isolate the new
+  mode behind a separate app feature marker/build so existing 0.26 stays unchanged
+- Prepare optional native TOTP QR capture with strict single-account validation,
+  local review, explicit draft adoption and the existing encrypted Save action;
+  older clients keep manual TOTP entry until a scanner-capable app is available
 - Optional personal-phone vault unlock through Mission Leben Zentral after
   normal SSO and an explicit initial master-password/device connection
 - Independent native verification of the authenticated Nextcloud/Vaultwarden

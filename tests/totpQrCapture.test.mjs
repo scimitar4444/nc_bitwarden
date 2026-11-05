@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as Vue from 'vue'
+import { parse } from '@vue/compiler-sfc'
+import { parseScannedTotp } from '../src/utils/scannedTotp.js'
+import { ZentralTotpScanner } from '../src/services/zentralTotpScanner.js'
+import { ZENTRAL_ENTRY_URL, ZENTRAL_LOCK_EVENT } from '../src/services/zentralUnlock.js'
+
+const uri = 'otpauth://totp/Example%3Asynthetic%40example.test?secret=JBSWY3DPEHPK3PXP&issuer=Example'
+
+test('single-account TOTP QR is canonicalized with explicit generation parameters', () => {
+  const parsed = parseScannedTotp(uri)
+  assert.equal(parsed.issuer, 'Example')
+  assert.equal(parsed.account, 'synthetic@example.test')
+  assert.equal(parsed.digits, 6)
+  assert.equal(parsed.period, 30)
+  assert.equal(parsed.algorithm, 'SHA1')
+  assert.equal(parseScannedTotp(parsed.uri).uri, parsed.uri)
+  for (const algorithm of ['SHA1', 'SHA256', 'SHA512']) {
+    assert.equal(parseScannedTotp(uri + '&algorithm=' + algorithm + '&digits=8&period=60').algorithm, algorithm)
+  }
+})
+
+test('HOTP, migration, foreign and malformed QR codes reject without echoing the secret', () => {
+  for (const [source, code] of [
+    [uri.replace('/totp/', '/hotp/'), 'HOTP_UNSUPPORTED'],
+    ['otpauth-migration://offline?data=synthetic-private-data', 'TOTP_MIGRATION_UNSUPPORTED'],
+    ['https://example.test/?secret=synthetic-private-data', 'INVALID_TOTP_QR'],
+    ['JBSWY3DPEHPK3PXP', 'INVALID_TOTP_QR'],
+    [uri + '&secret=OTHER', 'INVALID_TOTP_QR'], [uri + '&issuer=Example', 'INVALID_TOTP_QR'],
+    [uri.replace('issuer=Example', 'issuer=Other'), 'INVALID_TOTP_QR'],
+    [uri + '&counter=1', 'INVALID_TOTP_QR'], [uri + '&algorithm=MD5', 'INVALID_TOTP_QR'],
+    [uri + '&digits=7', 'INVALID_TOTP_QR'], [uri + '&digits=6oops', 'INVALID_TOTP_QR'],
+    [uri + '&period=0', 'INVALID_TOTP_QR'], [uri + '&period=301', 'INVALID_TOTP_QR'],
+    [uri + '&period=30oops', 'INVALID_TOTP_QR'], [uri + '#fragment', 'INVALID_TOTP_QR'],
+    [uri.replace('totp/', 'user@totp/'), 'INVALID_TOTP_QR'],
+    [uri.replace('JBSWY3DPEHPK3PXP', 'ABC'), 'INVALID_TOTP_QR'],
+    [uri.replace('JBSWY3DPEHPK3PXP', 'AB'), 'INVALID_TOTP_QR'],
+    [uri.replace('JBSWY3DPEHPK3PXP', 'MY====='), 'INVALID_TOTP_QR'],
+    [uri.replace('Example%3A', '%0AExample%3A'), 'INVALID_TOTP_QR'],
+    [uri.replace('Example%3A', '%XXExample%3A'), 'INVALID_TOTP_QR'],
+    [uri + '\n', 'INVALID_TOTP_QR'], ['x'.repeat(8193), 'INVALID_TOTP_QR'],
+  ]) assert.throws(() => parseScannedTotp(source), { code, message: code })
+  assert.equal(parseScannedTotp(uri.replace('JBSWY3DPEHPK3PXP', 'MY======')).digits, 6)
+})
+
+function bridgeFixture(options = {}) {
+  const view = new EventTarget()
+  view.top = view; view.location = { href: ZENTRAL_ENTRY_URL }
+  view.document = new EventTarget(); view.document.visibilityState = 'visible'
+  const requests = []
+  view.MissionLebenWardenTotp = { postMessage: raw => requests.push(JSON.parse(raw)) }
+  const scanner = new ZentralTotpScanner({ view, enabled: true, timeoutMs: 100, ...options })
+  function reply(result, extra = {}) {
+    view.MissionLebenWardenTotp.onmessage?.({ data: JSON.stringify({ version: 1,
+      requestId: requests[0].requestId, ok: true, result, ...extra }) })
+  }
+  return { view, scanner, requests, reply }
+}
+
+test('scanner is an optional isolated bridge and capabilities never prompt the camera', async () => {
+  const f = bridgeFixture()
+  const capability = f.scanner.request('capabilities')
+  assert.deepEqual(Object.keys(f.requests[0]), ['version', 'requestId', 'operation'])
+  assert.equal(f.requests[0].operation, 'capabilities')
+  f.reply({ scanTotp: true }); assert.deepEqual(await capability, { scanTotp: true })
+  assert.equal(f.requests.length, 1)
+  f.scanner.dispose()
+  const old = bridgeFixture(); delete old.view.MissionLebenWardenTotp
+  await assert.rejects(old.scanner.request('scanTotp'), { code: 'UNSUPPORTED' })
+  assert.equal(old.requests.length, 0); old.scanner.dispose()
+})
+
+test('scanner rejects foreign origins, frames, query/hash and hidden pages', async () => {
+  for (const change of [f => { f.view.top = {} }, f => { f.view.location.href += '?other' },
+    f => { f.view.location.href += '#other' }, f => { f.view.location.href = 'https://foreign.test/' },
+    f => { f.view.document.visibilityState = 'hidden' }]) {
+    const f = bridgeFixture(); change(f)
+    await assert.rejects(f.scanner.request('scanTotp'), { code: 'UNSUPPORTED' })
+    assert.equal(f.requests.length, 0); f.scanner.dispose()
+  }
+})
+
+test('scanner binds one result to one request and strictly validates response envelopes', async () => {
+  for (const [result, extra] of [[{ uri }, {}], [{ uri, seed: 'forbidden' }, {}],
+    [{ uri }, { version: 2 }], [{ uri: 'https://foreign.test/' }, {}],
+    [{ uri }, { padding: 'unexpected' }]]) {
+    const f = bridgeFixture(); const pending = f.scanner.request('scanTotp')
+    await assert.rejects(f.scanner.request('scanTotp'), { code: 'INVALID_REQUEST' })
+    f.reply(result, { ...extra, requestId: crypto.randomUUID() })
+    assert.ok(f.scanner.pending)
+    f.reply(result, extra)
+    if (Object.keys(result).length === 1 && result.uri === uri && !Object.keys(extra).length) {
+      assert.deepEqual(await pending, { uri })
+    } else await assert.rejects(pending)
+    assert.equal(f.scanner.pending, null); f.scanner.dispose()
+  }
+})
+
+for (const lifecycle of ['pagehide', 'hidden', ZENTRAL_LOCK_EVENT, 'dispose']) {
+  test(`scanner discards late results and cancels native capture after ${lifecycle}`, async () => {
+    const f = bridgeFixture(); const pending = f.scanner.request('scanTotp')
+    const receiver = f.view.MissionLebenWardenTotp.onmessage
+    if (lifecycle === 'dispose') f.scanner.dispose()
+    else if (lifecycle === 'hidden') {
+      f.view.document.visibilityState = 'hidden'; f.view.document.dispatchEvent(new Event('visibilitychange'))
+    } else f.view.dispatchEvent(new Event(lifecycle))
+    await assert.rejects(pending, { code: 'STALE_REQUEST' })
+    assert.equal(f.requests[1].operation, 'cancel')
+    assert.equal(f.requests[1].requestId, f.requests[0].requestId)
+    assert.deepEqual(Object.keys(f.requests[1]), ['version', 'requestId', 'operation'])
+    receiver({ data: JSON.stringify({ version: 1, requestId: f.requests[0].requestId, ok: true, result: { uri } }) })
+    assert.equal(f.scanner.pending, null); f.scanner.dispose()
+  })
+}
+
+test('scanner timeout cancels capture and unknown errors never surface native diagnostic text', async () => {
+  const f = bridgeFixture({ timeoutMs: 1 })
+  await assert.rejects(f.scanner.request('scanTotp'), { code: 'SCAN_TIMEOUT' })
+  assert.equal(f.requests[1].operation, 'cancel'); f.scanner.dispose()
+  const g = bridgeFixture(); const pending = g.scanner.request('scanTotp')
+  g.reply(undefined, { ok: false, error: { code: 'private-native-error', details: 'secret' } })
+  await assert.rejects(pending, { code: 'INTERNAL_ERROR', message: 'INTERNAL_ERROR' }); g.scanner.dispose()
+})
+
+for (const code of ['APP_ACCESS_DENIED', 'APP_ACCESS_UNAVAILABLE']) {
+  test(`fresh application access failure stays distinct: ${code}`, async () => {
+    const f = bridgeFixture(); const pending = f.scanner.request('scanTotp')
+    f.reply(undefined, { ok: false, error: { code } })
+    await assert.rejects(pending, { code, message: code })
+    f.scanner.dispose()
+  })
+}
+
+test('oversized UTF-8 native replies are rejected before parsing/adoption', async () => {
+  const f = bridgeFixture(); const pending = f.scanner.request('scanTotp')
+  f.view.MissionLebenWardenTotp.onmessage({ data: 'ä'.repeat(9000) })
+  await assert.rejects(pending, { code: 'INVALID_REQUEST' })
+  assert.equal(f.requests[1].operation, 'cancel'); f.scanner.dispose()
+})
+
+const descriptor = parse(readFileSync(new URL('../src/components/TotpQrCapture.vue', import.meta.url), 'utf8')).descriptor
+function componentFixture(request = async operation => operation === 'capabilities' ? { scanTotp: true } : { uri }) {
+  const mounted = []; const unmounted = []; const watches = []; const events = []
+  const view = new EventTarget(); const document = new EventTarget(); document.visibilityState = 'visible'
+  let cancellations = 0; let confirmations = true
+  const client = { available: true, request, cancel() { cancellations++ }, dispose() {} }
+  const props = { eligible: true, disabled: false, contextKey: 'own-synthetic-item' }
+  const source = descriptor.scriptSetup.content.replace(/^import[^\n]*\n/gm, '')
+  const state = Function('ref', 'watch', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 't',
+    'ZentralTotpScanner', 'PERSONAL_VAULT_ONLY', 'parseScannedTotp', 'generateTotpPair', 'ZENTRAL_LOCK_EVENT',
+    'window', 'document', 'confirm', 'setInterval', 'clearInterval',
+    `${source};return {scan,reset,accept,preview,code,busy,supported,message};`)(
+    Vue.ref, (_, cb) => watches.push(cb), cb => mounted.push(cb), cb => unmounted.push(cb), () => props,
+    () => (...args) => events.push(args), (_, text) => text, function () { return client }, true,
+    parseScannedTotp, async () => ({ currentCode: '123456' }), ZENTRAL_LOCK_EVENT,
+    view, document, () => confirmations, () => 1, () => {},
+  )
+  return { state, props, events, view, document, watches, mount: () => mounted[0](),
+    unmount: () => unmounted[0](), denyConfirmation: () => { confirmations = false }, cancellations: () => cancellations }
+}
+
+test('QR preview requires review and explicit acceptance; acceptance changes a draft only', async () => {
+  const f = componentFixture(); await f.mount()
+  await f.state.scan()
+  assert.equal(f.state.preview.value.account, 'synthetic@example.test')
+  assert.equal(f.state.code.value, '123456')
+  assert.deepEqual(f.events, [])
+  f.denyConfirmation(); f.state.accept(); assert.deepEqual(f.events, [])
+  f.unmount()
+  const g = componentFixture(); await g.mount(); await g.state.scan(); g.state.accept()
+  assert.deepEqual(g.events, [['accept', parseScannedTotp(uri).uri]])
+  assert.equal(g.state.preview.value, null)
+  assert.equal(g.state.code.value, '')
+  assert.doesNotMatch(descriptor.scriptSetup.content, /VaultwardenApi|clipboard|localStorage|sessionStorage|console\./u)
+  assert.doesNotMatch(descriptor.template.content, /preview\.uri|secret|seed/u)
+  g.unmount()
+})
+
+test('closing/changing the form or locking discards QR state without writing or adopting late data', async () => {
+  let complete
+  const f = componentFixture(operation => operation === 'capabilities' ? Promise.resolve({ scanTotp: true })
+    : new Promise(resolve => { complete = resolve }))
+  await f.mount(); const pending = f.state.scan()
+  f.props.contextKey = 'another-item'; f.watches[0]()
+  complete({ uri }); await pending
+  assert.equal(f.state.preview.value, null); assert.deepEqual(f.events, [])
+  f.unmount()
+  const g = componentFixture(); await g.mount(); await g.state.scan()
+  g.view.dispatchEvent(new Event(ZENTRAL_LOCK_EVENT))
+  assert.equal(g.state.preview.value, null); assert.equal(g.state.code.value, ''); assert.deepEqual(g.events, [])
+  g.unmount()
+})
+
+test('read-only or expired form cannot scan or accept a preview', async () => {
+  const f = componentFixture(); await f.mount(); await f.state.scan()
+  f.props.eligible = false; f.state.accept(); assert.deepEqual(f.events, [])
+  f.props.eligible = true; f.props.disabled = true; f.state.accept(); assert.deepEqual(f.events, [])
+  f.state.reset(); await f.state.scan(); assert.equal(f.state.preview.value, null)
+  f.unmount()
+})
+
+test('application access denial/unavailability keeps the draft untouched and offers no automatic retry', async () => {
+  for (const code of ['APP_ACCESS_DENIED', 'APP_ACCESS_UNAVAILABLE']) {
+    let scans = 0
+    const f = componentFixture(async operation => {
+      if (operation === 'capabilities') return { scanTotp: true }
+      scans++; throw Object.assign(new Error(code), { code })
+    })
+    await f.mount(); await f.state.scan()
+    assert.equal(scans, 1)
+    assert.equal(f.state.preview.value, null)
+    assert.deepEqual(f.events, [])
+    assert.match(f.state.message.value, code === 'APP_ACCESS_DENIED' ? /was denied/ : /could not be verified/)
+    f.unmount()
+  }
+})

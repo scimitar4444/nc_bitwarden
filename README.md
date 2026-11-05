@@ -6,6 +6,13 @@
 > navigation and optional personal-phone access through Zentral 0.26.0 or newer.
 > The latest public Nextcloud installation package remains 2.7.2.
 
+The local personal-vault/QR candidate uses a separate
+`MissionLebenWardenPersonal/1` app feature marker and frontend build. Existing
+Zentral 0.26 clients keep their prior view until a coordinated rollout; ordinary
+browsers retain their authorized organizations. The optional camera bridge is
+specified in [the local integration contract](docs/zentral-personal-scope-and-totp-qr.md).
+No public release or production installation is part of this candidate.
+
 ![Version](https://img.shields.io/badge/Version-2.7.2-blue)
 ![Nextcloud](https://img.shields.io/badge/Nextcloud-31--35-0082C9?logo=nextcloud&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.1+-777BB4?logo=php&logoColor=white)

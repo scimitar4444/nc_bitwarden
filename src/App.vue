@@ -173,6 +173,7 @@
           <VaultList
             ref="vaultList"
             :key="vaultRevision"
+            :personal-only="personalOnly"
             :items="items"
             :folders="folders"
             :collections="collections"
@@ -180,7 +181,7 @@
             :selected-id="selectedItem?.id"
             :start-category="userPreferences.start_category"
             :navigation-start-mode="
-              userPreferences.navigation_start_mode
+              personalOnly ? 'last_used' : userPreferences.navigation_start_mode
             "
             :advanced-mode="isAdvancedMode"
             :sort-mode="sortMode"
@@ -259,6 +260,7 @@
 
           <VaultItems
             v-model:sort-mode="sortMode"
+            :personal-only="personalOnly"
             :items="visibleItems"
             :title="activeFilterLabel"
             :selected-id="selectedItem?.id"
@@ -338,6 +340,8 @@
 
           <ItemForm
             v-else-if="showForm"
+            :session-expired="sessionExpired"
+            :personal-only="personalOnly"
             :item="editItem"
             :user-key="userKey"
             :vault-user-id="vaultProfile.Id"
@@ -414,6 +418,7 @@
 
     <WardenSettingsDialog
       v-if="showWardenSettings"
+      :personal-only="personalOnly"
       :preferences="userPreferences"
       :user-key="userKey"
       :profile="vaultProfile"
@@ -450,6 +455,8 @@
 
   <ItemForm
     v-if="inlineNoteSaveItem"
+    :session-expired="sessionExpired"
+    :personal-only="personalOnly"
     :item="inlineNoteSaveItem"
     :user-key="userKey"
     :vault-user-id="vaultProfile.Id"
@@ -514,6 +521,7 @@ import RefreshIcon from 'vue-material-design-icons/Refresh.vue'
 import ChevronLeftIcon from 'vue-material-design-icons/ChevronLeft.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
 import CogOutlineIcon from 'vue-material-design-icons/CogOutline.vue'
+import { PERSONAL_VAULT_ONLY, isPersonalItem, personalSync } from './utils/vaultScope.js'
 import { createPhoneNavigation } from './utils/phoneNavigation.js'
 import LoginForm from './components/LoginForm.vue'
 import VaultList from './components/VaultList.vue'
@@ -577,6 +585,7 @@ const showSessionRenewal = ref(false)
 const vaultRevision = ref(0)
 const userKey = ref(null)
 const zentralClient = getZentralUnlockClient()
+const personalOnly = PERSONAL_VAULT_ONLY
 const nativeKeyInMemory = ref(false)
 const nativeVaultLocked = ref(false)
 const masterPasswordForPhone = ref(false)
@@ -764,6 +773,7 @@ const organizationNotice = ref({
 
 const showOrganizationNotice = computed(() => (
   isLoggedIn.value
+  && !personalOnly
   && !loading.value
   && organizationNotice.value.enabled
   && organizations.value.length === 0
@@ -842,7 +852,7 @@ const defaultItemType = computed(() => {
 const preferenceDefaultTarget = computed(() => {
   const mode = userPreferences.value.default_target_mode
 
-  if (mode === 'personal') {
+  if (personalOnly || mode === 'personal') {
     return {
       organizationId: '',
       collectionId: '',
@@ -886,6 +896,7 @@ const preferenceDefaultTarget = computed(() => {
 })
 
 const defaultTarget = computed(() => {
+  if (personalOnly) return { organizationId: '', collectionId: '' }
   const context = activeCreateContext.value
 
   if (context.kind === 'folder') {
@@ -916,7 +927,7 @@ const defaultTarget = computed(() => {
 })
 
 const SELECTED_ITEM_STORAGE_KEY =
-  'nc_bitwarden.selected_item.v1'
+  'nc_bitwarden.selected_item.v1' + (personalOnly ? '.personal' : '')
 
 function currentNextcloudUserId() {
   if (typeof document === 'undefined') {
@@ -1005,6 +1016,7 @@ function storeSelectedItemId(itemId) {
 }
 
 function selectVaultItem(item) {
+  if (personalOnly && item && !isPersonalItem(item)) return
   selectedItem.value = item ?? null
   compactPane.value = item ? 'main' : 'items'
   showForm.value = false
@@ -1223,7 +1235,8 @@ async function loadVault(initialSync = null) {
   if (!current()) return false
   loading.value = true
   try {
-    const sync = toPascal(initialSync ?? await VaultwardenApi.sync())
+    const received = toPascal(initialSync ?? await VaultwardenApi.sync())
+    const sync = personalOnly ? personalSync(received) : received
     if (!current()) return false
 
     const profile = {
@@ -1865,6 +1878,7 @@ async function deleteFolder(folder) {
 }
 
 function openCollectionDialog(collection = null) {
+  if (personalOnly) return
   editCollection.value = collection
   showCollectionDialog.value = true
 }
@@ -1880,6 +1894,7 @@ async function onCollectionSaved() {
 }
 
 async function deleteCollection(collection) {
+  if (personalOnly) return
   const descendants = collectionDescendants(collection)
 
   if (descendants.length > 0) {
@@ -2004,6 +2019,7 @@ function cipherItemIsPersonal(item) {
 }
 
 function canEditCipherItem(item) {
+  if (personalOnly && !isPersonalItem(item)) return false
   if (item?.decryptionFailed === true) {
     return false
   }
@@ -2013,6 +2029,7 @@ function canEditCipherItem(item) {
 }
 
 function canViewPasswordForCipherItem(item) {
+  if (personalOnly && !isPersonalItem(item)) return false
   if (item?.decryptionFailed === true) {
     return false
   }
@@ -2034,11 +2051,13 @@ function canAssignCipherCollections(item) {
 }
 
 function canDeleteCipherItem(item) {
+  if (personalOnly && !isPersonalItem(item)) return false
   return cipherItemIsPersonal(item)
     || item?.permissions?.delete === true
 }
 
 function canRestoreCipherItem(item) {
+  if (personalOnly && !isPersonalItem(item)) return false
   return cipherItemIsPersonal(item)
     || item?.permissions?.restore === true
 }
@@ -2136,6 +2155,7 @@ function denyCipherAction(action, item = null) {
 }
 
 function openBulkAction(mode, selectedItems) {
+  if (personalOnly && mode !== 'folder') return
   const candidates = Array.isArray(selectedItems)
     ? selectedItems
     : []
@@ -2166,6 +2186,7 @@ function openBulkAction(mode, selectedItems) {
 }
 
 async function applyBulkAction(payload) {
+  if (personalOnly && bulkActionMode.value !== 'folder') return
   const selected = itemsForIds(payload?.itemIds)
 
   if (!selected.length) {
@@ -2412,6 +2433,7 @@ async function addItemsToCollection({
   itemIds,
   collection,
 }) {
+  if (personalOnly) return
   const permissionCandidates =
     itemsForIds(itemIds)
 
@@ -3013,8 +3035,8 @@ async function onSaved(payload) {
     const nextPreferences = normalizeUserPreferences({
       ...userPreferences.value,
       last_item_type: Number(item.type) || 1,
-      last_organization_id: item.organizationId ?? '',
-      last_collection_id: item.collectionIds?.[0] ?? '',
+      last_organization_id: personalOnly ? userPreferences.value.last_organization_id : item.organizationId ?? '',
+      last_collection_id: personalOnly ? userPreferences.value.last_collection_id : item.collectionIds?.[0] ?? '',
     })
 
     userPreferences.value = nextPreferences
@@ -3063,7 +3085,8 @@ function openNewForm() {
       collectionIds: [],
     }
   } else if (
-    context.kind === 'collection'
+    !personalOnly
+    && context.kind === 'collection'
     && context.organizationId
     && context.collectionId
   ) {

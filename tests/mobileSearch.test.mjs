@@ -11,12 +11,12 @@ const descriptor = parse(readFileSync(new URL('../src/components/VaultList.vue',
 const template = descriptor.template.content.match(/<Teleport[\s\S]*?<\/Teleport>/u)[0]
 const render = Function('Vue', compile(template, { mode: 'function', prefixIdentifiers: true }).code)(Vue)
 
-async function renderSearch({ target = '', query = 'Example', scope = 'both', blocked = false } = {}) {
+async function renderSearch({ target = '', query = 'Example', scope = 'both', blocked = false, personalOnly = false } = {}) {
   const context = {}
   const icon = { render: () => Vue.h('svg') }
   const component = {
     components: { MagnifyIcon: icon, CloseIcon: icon, AccountOutlineIcon: icon, DomainIcon: icon, ChevronRightIcon: icon },
-    setup: () => ({ searchTarget: target, search: query, searchScope: scope,
+    setup: () => ({ personalOnly, searchTarget: target, search: query, searchScope: scope,
       normalizedSearchTerm: normalizeVaultSearch(query), searchResultsDisabled: blocked,
       filtered: [{ id: 'synthetic' }], showSearchResults() {},
       t: (_, text, parameters = {}) => text.replace('{count}', parameters.count),
@@ -66,4 +66,13 @@ test('the actual result handler never navigates for an empty query or open edit 
     assert.equal(normalized.value, normalizeVaultSearch(query))
     if (expected) assert.equal(events[0], 'show-search-results')
   }
+})
+
+
+test('native search keeps the global query and result action but offers no organization scope', async () => {
+  const result = await renderSearch({ personalOnly: true, target: '#bw-vault-mobile-search' })
+  assert.match(result.teleported, /Personal vault/)
+  assert.match(result.teleported, /Search personal vault/)
+  assert.match(result.teleported, /Show results: 1/)
+  assert.doesNotMatch(result.teleported, /scope-switch|aria-label="Organization"|Personal and organization vaults/)
 })

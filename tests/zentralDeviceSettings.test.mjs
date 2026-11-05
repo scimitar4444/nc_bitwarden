@@ -38,7 +38,7 @@ async function renderFragment(source, overrides = {}) {
       ZentralDeviceLink: phone, WardenSettingsDialog: dialog,
       ChromeImportDialog: { render: () => Vue.h('span', { 'data-import-dialog': '' }, 'Import dialog') } },
     setup: () => ({
-      t: (_, value) => value, zentralClient: null, loading: false, sessionExpired: false,
+      t: (_, value) => value, personalOnly: false, zentralClient: null, loading: false, sessionExpired: false,
       manualRefreshBlocked: false, manualRefreshPending: false, manualRefreshTitle: 'Refresh',
       interfaceModeSaving: false, isAdvancedMode: false, showChromeImport: false,
       showWardenSettings: true, isLoggedIn: true, userPreferences: {}, userKey: {}, vaultProfile: {},

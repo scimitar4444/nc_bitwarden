@@ -1,14 +1,23 @@
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
+import { scopedRequestOptions } from '../utils/vaultScope.js'
 import { createInFlightRead } from '../utils/inFlightRead.js'
 import {
   isWardenSessionExpiredError,
   WARDEN_SESSION_EXPIRED_EVENT,
 } from '../utils/sessionExpiry.js'
 
+// Local wrapper: never mutate shared Axios defaults or another app's requests.
+const vaultHttp = {
+  get: (url, options) => axios.get(url, scopedRequestOptions(options)),
+  post: (url, data, options) => axios.post(url, data, scopedRequestOptions(options)),
+  put: (url, data, options) => axios.put(url, data, scopedRequestOptions(options)),
+  delete: (url, options) => axios.delete(url, scopedRequestOptions(options)),
+}
+
 const base = (path) => generateUrl(`/apps/nc_bitwarden${path}`)
 const settingsRead = createInFlightRead(
-  async () => (await axios.get(base('/settings'))).data,
+  async () => (await vaultHttp.get(base('/settings'))).data,
   () => typeof document === 'undefined' ? null : document.head?.getAttribute('data-user'),
 )
 
@@ -44,21 +53,21 @@ export const VaultwardenApi = {
   async saveSettings(data) {
     settingsRead.invalidate()
     try {
-      return (await axios.post(base('/settings'), data)).data
+      return (await vaultHttp.post(base('/settings'), data)).data
     } finally {
       settingsRead.invalidate()
     }
   },
   async getPreferences() {
     return (
-      await axios.get(base('/settings/preferences'))
+      await vaultHttp.get(base('/settings/preferences'))
     ).data
   },
   async savePreferences(preferences) {
     settingsRead.invalidate()
     try {
       return (
-        await axios.post(
+        await vaultHttp.post(
           base('/settings/preferences'),
           { preferences },
         )
@@ -70,13 +79,13 @@ export const VaultwardenApi = {
 
   async getPasskeyUnlockConfig() {
     return (
-      await axios.get(base('/passkey-unlock'))
+      await vaultHttp.get(base('/passkey-unlock'))
     ).data
   },
 
   async savePasskeyUnlockConfig(config) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base('/passkey-unlock'),
         { config },
       )
@@ -85,19 +94,19 @@ export const VaultwardenApi = {
 
   async deletePasskeyUnlockConfig() {
     return (
-      await axios.delete(base('/passkey-unlock'))
+      await vaultHttp.delete(base('/passkey-unlock'))
     ).data
   },
 
   async getAdminSettings() {
     return (
-      await axios.get(base('/admin-settings'))
+      await vaultHttp.get(base('/admin-settings'))
     ).data
   },
 
   async saveAdminSettings(data) {
     return (
-      await axios.post(base('/admin-settings'), data)
+      await vaultHttp.post(base('/admin-settings'), data)
     ).data
   },
 
@@ -108,7 +117,7 @@ export const VaultwardenApi = {
       return null
     }
 
-    const response = await axios.get(
+    const response = await vaultHttp.get(
       generateUrl(`/ocs/v2.php/cloud/users/${encodeURIComponent(userId)}`),
       {
         headers: {
@@ -123,7 +132,7 @@ export const VaultwardenApi = {
     return response.data?.ocs?.data ?? null
   },
 
-  async prelogin(email) { return (await axios.post(base('/api/prelogin'), { email })).data },
+  async prelogin(email) { return (await vaultHttp.post(base('/api/prelogin'), { email })).data },
   async login(email, passwordHash, twoFactorToken = null) {
     const data = { email, passwordHash }
 
@@ -133,16 +142,16 @@ export const VaultwardenApi = {
       data.twoFactorRemember = false
     }
 
-    return (await axios.post(base('/api/login'), data)).data
+    return (await vaultHttp.post(base('/api/login'), data)).data
   },
-  async refresh() { return (await axios.post(base('/api/refresh'))).data },
+  async refresh() { return (await vaultHttp.post(base('/api/refresh'))).data },
   async logout() {
     settingsRead.invalidate()
-    return (await axios.post(base('/api/logout'))).data
+    return (await vaultHttp.post(base('/api/logout'))).data
   },
   async setMasterPassword(data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base('/api/accounts/set-password'),
         data,
       )
@@ -151,7 +160,7 @@ export const VaultwardenApi = {
 
   async changeMasterPassword(data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base('/api/accounts/password'),
         data,
       )
@@ -160,13 +169,13 @@ export const VaultwardenApi = {
 
   async startSso(ssoRelayVersion) {
     return (
-      await axios.post(base('/sso/start'), ssoRelayVersion === 1 ? { ssoRelayVersion: 1 } : undefined)
+      await vaultHttp.post(base('/sso/start'), ssoRelayVersion === 1 ? { ssoRelayVersion: 1 } : undefined)
     ).data
   },
 
   async completeSsoTwoFactor(twoFactorToken) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base('/api/sso/two-factor'),
         { twoFactorToken },
       )
@@ -175,32 +184,32 @@ export const VaultwardenApi = {
 
   async getSsoResult() {
     return (
-      await axios.get(base('/api/sso/result'))
+      await vaultHttp.get(base('/api/sso/result'))
     ).data
   },
 
-  async sync(options = {}) { return (await axios.get(base('/api/sync'), options)).data },
-  async getCiphers() { return (await axios.get(base('/api/ciphers'))).data },
+  async sync(options = {}) { return (await vaultHttp.get(base('/api/sync'), options)).data },
+  async getCiphers() { return (await vaultHttp.get(base('/api/ciphers'))).data },
   async getCipher(id) {
     return (
-      await axios.get(base(`/api/ciphers/${id}`))
+      await vaultHttp.get(base(`/api/ciphers/${id}`))
     ).data
   },
   async createCipher(data, options = {}) {
     return (
-      await axios.post(base('/api/ciphers'), data, options)
+      await vaultHttp.post(base('/api/ciphers'), data, options)
     ).data
   },
 
   async createOrganizationCipher(data) {
     return (
-      await axios.post(base('/api/ciphers/create'), data)
+      await vaultHttp.post(base('/api/ciphers/create'), data)
     ).data
   },
 
   async shareCipher(id, data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/ciphers/${id}/share`),
         data,
       )
@@ -209,7 +218,7 @@ export const VaultwardenApi = {
 
   async updateCipherCollections(id, collectionIds) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/ciphers/${id}/collections`),
         { collectionIds },
       )
@@ -218,12 +227,12 @@ export const VaultwardenApi = {
 
   async updateCipher(id, data) {
     return (
-      await axios.put(base(`/api/ciphers/${id}`), data)
+      await vaultHttp.put(base(`/api/ciphers/${id}`), data)
     ).data
   },
   async updateCipherPartial(id, data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/ciphers/${id}/partial`),
         data,
       )
@@ -231,7 +240,7 @@ export const VaultwardenApi = {
   },
   async trashCipher(id) {
     return (
-      await axios.put(
+      await vaultHttp.put(
         base(`/api/ciphers/${id}/delete`),
       )
     ).data
@@ -239,7 +248,7 @@ export const VaultwardenApi = {
 
   async restoreCipher(id) {
     return (
-      await axios.put(
+      await vaultHttp.put(
         base(`/api/ciphers/${id}/restore`),
       )
     ).data
@@ -247,7 +256,7 @@ export const VaultwardenApi = {
 
   async deleteCipher(id) {
     return (
-      await axios.delete(
+      await vaultHttp.delete(
         base(`/api/ciphers/${id}`),
       )
     ).data
@@ -255,7 +264,7 @@ export const VaultwardenApi = {
 
   async createAttachment(id, data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/ciphers/${id}/attachment/v2`),
         data,
       )
@@ -280,7 +289,7 @@ export const VaultwardenApi = {
     )
 
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(
           `/api/ciphers/${id}`
           + `/attachment/${attachmentId}`,
@@ -292,7 +301,7 @@ export const VaultwardenApi = {
 
   async downloadAttachment(id, attachmentId) {
     return (
-      await axios.get(
+      await vaultHttp.get(
         base(
           `/api/ciphers/${id}`
           + `/attachment/${attachmentId}`,
@@ -306,7 +315,7 @@ export const VaultwardenApi = {
 
   async deleteAttachment(id, attachmentId) {
     return (
-      await axios.delete(
+      await vaultHttp.delete(
         base(
           `/api/ciphers/${id}`
           + `/attachment/${attachmentId}`,
@@ -315,14 +324,14 @@ export const VaultwardenApi = {
     ).data
   },
 
-  async getFolders() { return (await axios.get(base('/api/folders'))).data },
-  async createFolder(data) { return (await axios.post(base('/api/folders'), data)).data },
-  async updateFolder(id, data) { return (await axios.post(base(`/api/folders/${id}`), data)).data },
-  async deleteFolder(id) { return (await axios.post(base(`/api/folders/${id}/delete`))).data },
+  async getFolders() { return (await vaultHttp.get(base('/api/folders'))).data },
+  async createFolder(data) { return (await vaultHttp.post(base('/api/folders'), data)).data },
+  async updateFolder(id, data) { return (await vaultHttp.post(base(`/api/folders/${id}`), data)).data },
+  async deleteFolder(id) { return (await vaultHttp.post(base(`/api/folders/${id}/delete`))).data },
 
   async getCollectionDetails(organizationId, collectionId) {
     return (
-      await axios.get(
+      await vaultHttp.get(
         base(`/api/organizations/${organizationId}/collections/${collectionId}/details`),
       )
     ).data
@@ -330,7 +339,7 @@ export const VaultwardenApi = {
 
   async createCollection(organizationId, data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/organizations/${organizationId}/collections`),
         data,
       )
@@ -339,7 +348,7 @@ export const VaultwardenApi = {
 
   async updateCollection(organizationId, collectionId, data) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/organizations/${organizationId}/collections/${collectionId}`),
         data,
       )
@@ -348,7 +357,7 @@ export const VaultwardenApi = {
 
   async deleteCollection(organizationId, collectionId) {
     return (
-      await axios.post(
+      await vaultHttp.post(
         base(`/api/organizations/${organizationId}/collections/${collectionId}/delete`),
       )
     ).data
