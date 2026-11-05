@@ -4,15 +4,18 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
+### Optional TOTP QR capture (local candidate)
+
+- Prepare QR capture in editable personal login/TOTP drafts through an optional
+  native camera bridge, without restricting the vault to personal contents
+- Validate single-account TOTP QR data, review issuer/account/current code and
+  explicitly adopt it into the draft before the existing encrypted Save action
+- Preserve personal and organization access, actions and search in both browser
+  and native clients; older apps keep manual TOTP entry
+- Keep the separate personal-vault restriction deferred and outside this package
+
 ### Personal-phone access through Zentral
 
-- Prepare a personal-only native vault view with response projection before
-  delivery/decryption and guarded personal cipher/attachment operations; keep
-  authorized organizations available in ordinary browsers and isolate the new
-  mode behind a separate app feature marker/build so existing 0.26 stays unchanged
-- Prepare optional native TOTP QR capture with strict single-account validation,
-  local review, explicit draft adoption and the existing encrypted Save action;
-  older clients keep manual TOTP entry until a scanner-capable app is available
 - Optional personal-phone vault unlock through Mission Leben Zentral after
   normal SSO and an explicit initial master-password/device connection
 - Independent native verification of the authenticated Nextcloud/Vaultwarden

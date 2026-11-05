@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { decryptCipher, decryptEncString, encryptString, generateUserSymmetricKey } from '../src/services/crypto.js'
 import { mapSettledWithConcurrency } from '../src/utils/concurrency.js'
-import { personalSync } from '../src/utils/vaultScope.js'
 import { eraseZentralKey } from '../src/services/zentralUnlock.js'
 
 // Execute the real App controller functions against synthetic provider data.
@@ -20,7 +19,7 @@ function deferred() {
   return { promise, resolve }
 }
 
-function loadFixture(readSync, personalOnly = false) {
+function loadFixture(readSync) {
   const state = {
     userKey: ref(generateUserSymmetricKey()), vaultRevision: ref(1), isLoggedIn: ref(true), loading: ref(false),
     vaultProfile: ref({}), organizations: ref([]), organizationKeys: ref({}), folders: ref([]),
@@ -28,7 +27,7 @@ function loadFixture(readSync, personalOnly = false) {
     visibleItems: ref([]), activeFilterLabel: ref(''),
   }
   const load = controller('async function loadVault(', '\nfunction resetVaultState()', {
-    ...state, personalOnly, personalSync, VaultwardenApi: { sync: readSync }, toPascal: value => value,
+    ...state, VaultwardenApi: { sync: readSync }, toPascal: value => value,
     decryptEncString, decryptCipher, mapSettledWithConcurrency,
     CIPHER_DECRYPT_CONCURRENCY: 16, canCreateCollectionsForOrg: () => false,
     decorateCollection: value => value, restoreSelectedItemFromStorage() {},
@@ -57,26 +56,10 @@ test('normal vault load still decrypts and publishes a complete snapshot without
 })
 
 test('a validated initial native sync is consumed without a second provider sync request', async () => {
-  const f = loadFixture(async () => { throw Error('Must reuse initial sync') }, true)
+  const f = loadFixture(async () => { throw Error('Must reuse initial sync') })
   assert.equal(await f.load({ Profile: { Id: 'synthetic-native-user', Organizations: [] }, Folders: [], Ciphers: [] }), true)
   assert.equal(f.state.vaultProfile.value.Id, 'synthetic-native-user')
   assert.equal(f.state.loading.value, false)
-})
-
-test('native loading rejects org data before key/cipher decryption, even with an old full sync response', async () => {
-  const f = loadFixture(async () => { throw Error('Must reuse initial sync') }, true)
-  const key = f.state.userKey.value
-  const own = { Id: 'own', OrganizationId: null, Type: 1,
-    Name: await encryptString('Own login', key.encKey, key.macKey), Login: {} }
-  const org = { Id: 'org', OrganizationId: 'shared-org', Type: 1, Name: 'invalid-org-cipher' }
-  assert.equal(await f.load({ Profile: { Id: 'me', PrivateKey: 'must-not-decrypt-org-key',
-    Organizations: [{ Id: 'shared-org', Key: 'must-not-decrypt-org-key' }] },
-    Collections: [{ Id: 'collection', OrganizationId: 'shared-org' }], Ciphers: [own, org] }), true)
-  assert.deepEqual(f.state.items.value.map(item => item.id), ['own'])
-  assert.equal(f.state.items.value[0].name, 'Own login')
-  assert.deepEqual(f.state.organizations.value, [])
-  assert.deepEqual(f.state.organizationKeys.value, {})
-  assert.deepEqual(f.state.collections.value, [])
 })
 
 for (const action of ['lock', 'account-switch']) {

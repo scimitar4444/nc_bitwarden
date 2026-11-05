@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a complete installable archive with separate web, legacy-native and personal-native assets."""
+"""Build a complete installable archive with separate web and native assets."""
 
 from pathlib import Path
 import gzip
@@ -15,12 +15,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = json.loads((ROOT / "package.json").read_text())["version"]
-FLAGS = ["VITE_WARDEN_ZENTRAL_UNLOCK_PROTOTYPE", "VITE_WARDEN_ZENTRAL_SESSION_RESUME_PROTOTYPE", "VITE_WARDEN_ZENTRAL_PERSONAL_VAULT"]
+FLAGS = ["VITE_WARDEN_ZENTRAL_UNLOCK_PROTOTYPE", "VITE_WARDEN_ZENTRAL_SESSION_RESUME_PROTOTYPE"]
 ENTRIES = dict(re.findall(
-    r"public const (WEB_ENTRY|NATIVE_ENTRY|PERSONAL_NATIVE_ENTRY|SETTINGS_ENTRY|ADMIN_ENTRY|NATIVE_UPDATE_ENTRY) = '([^']+)';",
+    r"public const (WEB_ENTRY|NATIVE_ENTRY|SETTINGS_ENTRY|ADMIN_ENTRY|NATIVE_UPDATE_ENTRY) = '([^']+)';",
     (ROOT / "lib/AppInfo/AppConstants.php").read_text(),
 ))
-assert len(ENTRIES) == 6 and all(re.fullmatch(r"nc_bitwarden-[a-z-]+-" + re.escape(VERSION) + r"-[0-9a-f]{12}", name) for name in ENTRIES.values())
+assert len(ENTRIES) == 5 and all(re.fullmatch(r"nc_bitwarden-[a-z-]+-" + re.escape(VERSION) + r"-[0-9a-f]{12}", name) for name in ENTRIES.values())
 assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip(), "Commit sources before packaging"
 COMMIT = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 EPOCH = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", "HEAD"], cwd=ROOT, text=True))
@@ -38,7 +38,7 @@ def digest(path):
 with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
     temporary = Path(temporary)
     variants = {}
-    for mode in ["web", "native", "personal"]:
+    for mode in ["web", "native"]:
         for folder in ["js", "css"]:
             path = ROOT / folder
             assert not path.is_symlink(), "Generated asset folder must not be a symlink"
@@ -47,10 +47,8 @@ with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
         env = os.environ.copy()
         for flag in FLAGS:
             env.pop(flag, None)
-        if mode in ["native", "personal"]:
-            env.update({flag: "true" for flag in FLAGS[:2]})
-        if mode == "personal":
-            env[FLAGS[2]] = "true"
+        if mode == "native":
+            env.update({flag: "true" for flag in FLAGS})
         subprocess.run(["npm", "run", "build"], cwd=ROOT, env=env, check=True)
         subprocess.run(["npm", "run", "preflight:built"], cwd=ROOT, env=env, check=True)
         variants[mode] = temporary / mode
@@ -65,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
     package.mkdir()
     tracked = subprocess.check_output([
         "git", "ls-files", "-z", "--", "appinfo", "lib", "templates", "l10n", "img",
-        "LICENSE", "README.md", "CHANGELOG.md", "composer.json",
+        "LICENSE", "README.md", "CHANGELOG.md", "composer.json", "docs/zentral-totp-qr.md",
     ], cwd=ROOT).decode().split("\0")
     for name in filter(None, tracked):
         source = ROOT / name
@@ -102,7 +100,6 @@ with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
 
     add_graph("web", "nc_bitwarden-main", ENTRIES["WEB_ENTRY"])
     add_graph("native", "nc_bitwarden-main", ENTRIES["NATIVE_ENTRY"])
-    add_graph("personal", "nc_bitwarden-main", ENTRIES["PERSONAL_NATIVE_ENTRY"])
     add_graph("web", "nc_bitwarden-settings", ENTRIES["SETTINGS_ENTRY"])
     add_graph("web", "nc_bitwarden-admin-settings", ENTRIES["ADMIN_ENTRY"])
     add_graph("web", "nc_bitwarden-native-update", ENTRIES["NATIVE_UPDATE_ENTRY"])
@@ -134,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
         assert {member.name.removeprefix("nc_bitwarden/"): hashlib.sha256(tar.extractfile(member).read()).hexdigest() for member in tar.getmembers()} == files
     result = {"version": VERSION, "sourceCommit": COMMIT, "archive": ARCHIVE.name,
               "archiveSha256": digest(ARCHIVE), "bytes": ARCHIVE.stat().st_size,
-              "entrypoints": ENTRIES, "files": files, "normalNativeIsolation": True, "personalNativeEntrySeparate": True,
+              "entrypoints": ENTRIES, "files": files, "normalNativeIsolation": True,
               "relativeAssetGraphComplete": True, "tarManifestExact": True}
     (OUT / f"nc_bitwarden-{VERSION}.manifest.json").write_text(json.dumps(result, indent=2) + "\n")
     (OUT / (ARCHIVE.name + ".sha256")).write_text(result["archiveSha256"] + "  " + ARCHIVE.name + "\n")

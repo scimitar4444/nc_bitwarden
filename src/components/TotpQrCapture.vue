@@ -1,5 +1,5 @@
 <template>
-  <div v-if="supported && eligible" class="bw-totp-capture">
+  <div v-if="enabled && supported && eligible" class="bw-totp-capture">
     <NcButton :disabled="disabled || busy" @click="scan">
       {{ busy ? t('nc_bitwarden', 'Scanning…') : t('nc_bitwarden', 'Scan TOTP QR code') }}
     </NcButton>
@@ -24,7 +24,6 @@ import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { ZentralTotpScanner } from '../services/zentralTotpScanner.js'
-import { PERSONAL_VAULT_ONLY } from '../utils/vaultScope.js'
 import { parseScannedTotp } from '../utils/scannedTotp.js'
 import { generateTotpPair } from '../utils/totp.js'
 import { ZENTRAL_LOCK_EVENT } from '../services/zentralUnlock.js'
@@ -33,6 +32,7 @@ const props = defineProps({
   eligible: { type: Boolean, required: true },
   disabled: { type: Boolean, default: false },
   contextKey: { type: String, required: true },
+  enabled: { type: Boolean, default: false },
 })
 const emit = defineEmits(['accept'])
 const supported = ref(false)
@@ -40,7 +40,7 @@ const busy = ref(false)
 const preview = ref(null)
 const code = ref('')
 const message = ref('')
-const scanner = new ZentralTotpScanner({ view: window, enabled: PERSONAL_VAULT_ONLY })
+const scanner = new ZentralTotpScanner({ view: window, enabled: props.enabled })
 let revision = 0
 let mounted = true
 let timer = null
@@ -61,13 +61,13 @@ function onVisibility() {
 }
 
 async function scan() {
-  if (!props.eligible || props.disabled || busy.value || !supported.value) return
+  if (!props.enabled || !props.eligible || props.disabled || busy.value || !supported.value) return
   reset()
   const current = revision
   busy.value = true
   try {
     const result = await scanner.request('scanTotp')
-    if (!mounted || current !== revision || !props.eligible || props.disabled) return
+    if (!mounted || current !== revision || !props.enabled || !props.eligible || props.disabled) return
     const parsed = parseScannedTotp(result.uri)
     const update = async () => {
       const pair = await generateTotpPair(parsed.uri)
@@ -96,18 +96,21 @@ async function scan() {
 }
 
 function accept() {
-  if (!props.eligible || props.disabled || busy.value || !preview.value) return
+  if (!props.enabled || !props.eligible || props.disabled || busy.value || !preview.value) return
   if (!confirm(t('nc_bitwarden', 'Use the scanned TOTP key in this item? Any existing TOTP key in the form will be replaced.'))) return
   emit('accept', preview.value.uri)
   reset()
 }
 
-watch(() => [props.eligible, props.disabled, props.contextKey], reset)
+watch(() => [props.enabled, props.eligible, props.disabled, props.contextKey], () => {
+  reset()
+  scanner.enabled = props.enabled
+})
 onMounted(async () => {
   window.addEventListener(ZENTRAL_LOCK_EVENT, reset)
   window.addEventListener('pagehide', reset)
   document.addEventListener('visibilitychange', onVisibility)
-  if (!scanner.available || !props.eligible) return
+  if (!props.enabled || !scanner.available || !props.eligible) return
   try {
     const result = await scanner.request('capabilities')
     if (mounted) supported.value = result.scanTotp

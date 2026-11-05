@@ -2,10 +2,8 @@
 
 namespace OCA\NcBitwarden\Controller;
 
-use OCA\NcBitwarden\Service\PersonalVaultScope;
 use OCA\NcBitwarden\Service\SsoService;
 use OCA\NcBitwarden\Service\VaultwardenProxyService;
-use OCA\NcBitwarden\Service\ZentralNativeClient;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\BruteForceProtection;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -291,7 +289,6 @@ final class VaultwardenApiController extends Controller {
 		$path = "/ciphers/$id/attachment/$attachmentId";
 
 		try {
-			$this->assertPersonalRequest('POST', $path, []);
 			$uploaded = $this->request->getUploadedFile('data');
 
 			$attachmentMaxMb = (int)$this->config->getAppValue(
@@ -388,7 +385,6 @@ final class VaultwardenApiController extends Controller {
 		$path = "/ciphers/$id/attachment/$attachmentId";
 
 		try {
-			$this->assertPersonalRequest('GET', $path, []);
 			$data = $this->proxyService->downloadAttachment(
 				$this->userId,
 				$id,
@@ -587,72 +583,9 @@ final class VaultwardenApiController extends Controller {
 		return $params;
 	}
 
-	private function personalScopeEnabled(): bool {
-		// This feature marker only reduces data/actions; it never grants access.
-		$agent = $this->request->getHeader('User-Agent');
-		if (ZentralNativeClient::isApp($agent) && ZentralNativeClient::requestsPersonalVault($agent)
-			&& !ZentralNativeClient::supportsPersonalVault($agent)) {
-			PersonalVaultScope::deny();
-		}
-		return ZentralNativeClient::supportsPersonalVault($agent);
-	}
-
-	private function assertPersonalRequest(string $method, string $path, array $body): void {
-		if (!$this->personalScopeEnabled()) {
-			return;
-		}
-		if (str_starts_with($path, '/organizations/')
-			|| $path === '/ciphers/create'
-			|| preg_match('~^/ciphers/[^/]+/(?:share|collections)$~D', $path) === 1) {
-			PersonalVaultScope::deny();
-		}
-		if ($path === '/ciphers' || str_starts_with($path, '/ciphers/')) {
-			PersonalVaultScope::assertPersonalBody($body);
-			// Inspect before getJsonBody strips route fields or legacy organizationId.
-			PersonalVaultScope::assertPersonalBody($this->request->getParams());
-			if (preg_match('~^/ciphers/([A-Za-z0-9-]{1,128})(?:/(?:partial|delete|restore|attachment/v2|attachment/[A-Za-z0-9-]{1,128}))?$~D', $path, $matches) === 1) {
-				if ($method !== 'GET' || $path !== '/ciphers/' . $matches[1]) {
-					$cipher = $this->proxyService->apiRequest($this->userId, 'GET', '/ciphers/' . $matches[1]);
-					if (!PersonalVaultScope::isPersonal($cipher)) {
-						PersonalVaultScope::deny();
-					}
-				}
-			} elseif ($path !== '/ciphers') {
-				PersonalVaultScope::deny();
-			}
-		}
-	}
-
-	private function projectPersonalResponse(string $method, string $path, array $result): array {
-		if (!$this->personalScopeEnabled()) {
-			return $result;
-		}
-		if (str_starts_with($path, '/sync?')) {
-			return PersonalVaultScope::projectSync($result);
-		}
-		if ($method === 'GET' && $path === '/ciphers') {
-			foreach (['data', 'Data'] as $key) {
-				if (isset($result[$key]) && is_array($result[$key])) {
-					return [$key => PersonalVaultScope::personalItems($result[$key]), 'object' => 'list'];
-				}
-			}
-			return PersonalVaultScope::personalItems($result);
-		}
-		if ((preg_match('~^/ciphers/[A-Za-z0-9-]+$~D', $path) === 1 || ($path === '/ciphers' && $method !== 'GET')) && $result !== []
-			&& !PersonalVaultScope::isPersonal($result)) {
-			PersonalVaultScope::deny();
-		}
-		return $result;
-	}
-
 	private function proxy(string $method, string $path, array $body = []): JSONResponse {
 		try {
-			$this->assertPersonalRequest($method, $path, $body);
-			$result = $this->proxyService->apiRequest($this->userId, $method, $path, $body);
-			$response = new JSONResponse($this->projectPersonalResponse($method, $path, $result));
-			$response->addHeader('Cache-Control', 'no-store, private');
-			$response->addHeader('Vary', 'Cookie, User-Agent, X-Warden-Vault-Scope');
-			return $response;
+			return new JSONResponse($this->proxyService->apiRequest($this->userId, $method, $path, $body));
 		} catch (\Exception $e) {
 			$status = (int)$e->getCode();
 

@@ -37,13 +37,7 @@ final class ZentralNativeClient {
 	}
 
 	public static function notice(string $agent): ?string {
-		if (!self::isApp($agent)) {
-			return null;
-		}
-		if (self::requestsPersonalVault($agent) && !self::supportsPersonalVault($agent)) {
-			return 'unsupported';
-		}
-		if (self::isPilot($agent) || self::supportsRelease($agent)) {
+		if (!self::isApp($agent) || self::isPilot($agent) || self::supportsRelease($agent)) {
 			return null;
 		}
 		$version = self::token($agent, 'MissionLebenPortal/');
@@ -59,15 +53,6 @@ final class ZentralNativeClient {
 			return 'profile';
 		}
 		return 'unsupported';
-	}
-
-	public static function requestsPersonalVault(string $agent): bool {
-		return str_contains($agent, 'MissionLebenWardenPersonal/');
-	}
-
-	public static function supportsPersonalVault(string $agent): bool {
-		return self::supportsRelease($agent)
-			&& self::token($agent, 'MissionLebenWardenPersonal/') === '1';
 	}
 
 	public static function supportsRelay(string $agent): bool {

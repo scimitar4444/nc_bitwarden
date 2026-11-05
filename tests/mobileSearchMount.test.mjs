@@ -42,7 +42,7 @@ function fixture() {
   const icon = { render: () => Vue.h('svg') }
   const Search = {
     components: { MagnifyIcon: icon, CloseIcon: icon, AccountOutlineIcon: icon, DomainIcon: icon, ChevronRightIcon: icon, ChevronDownIcon: icon },
-    setup: () => ({ personalOnly: false, searchTarget: '#bw-vault-mobile-search', search: 'Example', searchScope: 'both',
+    setup: () => ({ searchTarget: '#bw-vault-mobile-search', search: 'Example', searchScope: 'both',
       normalizedSearchTerm: 'example', searchResultsDisabled: false, filtered: [{ id: 'synthetic' }],
       activeCategory: { id: 'all', label: 'All items', icon }, visibleCategories: [], categoryMenu: Vue.ref(null),
       selectedCategory: 'all', selectedFolder: null, selectedCollection: null, categoryCount: () => 1,

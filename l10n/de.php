@@ -2,7 +2,6 @@
 $TRANSLATIONS = array (
   'Access to Warden or Vaultwarden was denied. The TOTP key was not adopted.' => 'Der Zugriff auf Warden oder Vaultwarden wurde abgelehnt. Der TOTP-Schlüssel wurde nicht übernommen.',
   'Access could not be verified. Try again. Your form remains unchanged.' => 'Der Zugriff konnte nicht geprüft werden. Versuche es erneut. Dein Formular bleibt unverändert.',
-  'Search personal vault…' => 'Persönlichen Tresor durchsuchen …',
   'Scanning…' => 'Wird gescannt …',
   'Scan TOTP QR code' => 'TOTP-QR-Code scannen',
   'Check scanned account' => 'Gescanntes Konto prüfen',

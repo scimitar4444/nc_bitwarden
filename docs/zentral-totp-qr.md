@@ -1,69 +1,31 @@
-# Local candidate: personal vault and optional native TOTP capture
+# Local candidate: optional native TOTP QR capture
 
-This is a local Warden 2.8.0 development candidate based on `42e3926`.
-It is not installed, published or an Android APK release. Existing 0.26.0
-clients retain manual TOTP entry. No camera bridge is required for personal-only
-vault presentation, and no IAM, Vaultwarden core, tile or group change is made.
+This local Warden 2.8.0 candidate contains the scanner only. The previously
+prepared personal-vault restriction is deferred on the local branch
+`agent/zentral-personal-vault-deferred-20261105` at `5c19429`; its old candidate
+is withdrawn. It must not be installed as part of the scanner update.
 
-## Personal scope: what is actually limited
+## Existing vault behavior stays intact
 
-The new personal-native build enables both the existing native flags and
-`VITE_WARDEN_ZENTRAL_PERSONAL_VAULT=true`. It sets
-`X-Warden-Vault-Scope: personal` through a local API wrapper. Server selection
-requires the **new** exact `MissionLebenWardenPersonal/1` user-agent feature
-marker once, in addition to the existing valid regular Native/Relay/Resume,
-version/build and personal-employee marker contract. A header alone, missing or
-old marker never enables the new mode. Invalid/duplicate/unsupported personal
-markers fail closed before app JS or scoped API forwarding.
+The browser and existing native clients retain their authorized personal and
+organization items, navigation, search, lists, creation, editing, imports and
+actions. There is no response projection, API scope header, ownership rewrite,
+new personal-view entry, server scope gate or personal-only build. Server API,
+client classification and page selection match the prior `42e3926` source.
+The usual entry aliases are refreshed solely to avoid immutable-cache conflicts.
 
-This is an explicit product-feature opt-in, never an account/key authorization.
-The Android owner must emit the marker only in the coordinated new test build
-for the controlled pilot. **Existing 0.26.0 without this marker keeps its former
-native UI and authorized organization behavior until a separately authorized
-rollout.** Old prototype clients remain under their existing original gates.
-The browser keeps its ordinary full authorized view. A third distinct personal
-entry/build prevents changing those clients merely by deploying shared source.
-The existing server native feature gate also remains required for page loading.
-No sticky scope is written to shared PHP sessions, configuration, tokens or
-preferences. Proxy responses use `Cache-Control: no-store, private` and vary on
-cookie, user agent and scope, so a cache cannot mix representations.
+The optional scanner works in the existing native build. It does **not** depend
+on `MissionLebenWardenPersonal/1` or `VITE_WARDEN_ZENTRAL_PERSONAL_VAULT`.
+Warden mounts the capture control only for an existing supported native session
+and an editable own login/TOTP form whose current destination is the personal
+vault. A separate `MissionLebenWardenTotp` bridge plus a successful
+`capabilities` reply supplies scanner availability. Existing 0.26 without that
+bridge retains manual input; browsers have no native camera action. The native
+PersonalEmployee/session/access checks below remain mandatory; personal device
+eligibility must not be confused with a restriction on visible vault contents.
 
-- The Warden `/api/sync` response contains only explicitly personal ciphers,
-  personal folders, own profile/unlock data and empty collection/policy lists.
-  Own profile fields are allowlisted; organization keys, organizations,
-  providers and unknown containers are not forwarded. The own encrypted RSA
-  private key is retained for the existing native key verification.
-- `/api/ciphers` is projected similarly. Cipher reads, updates, partial updates,
-  delete/restore and all attachment transfers reject organization-owned or
-  ambiguous targets. Existing targets are read from Vaultwarden before a write
-  or binary transfer; the request's claimed owner is never sufficient.
-- Organization/collection routes and share/owner-transfer operations are denied
-  before forwarding. Nonempty organization/collection fields in create/update
-  payloads are rejected before legacy body normalization can strip them. No
-  organization cipher is converted to a personal cipher or reencrypted.
-- Ownership must contain an explicit null/empty organization ID; contradictory
-  aliases, nonempty collection assignments and malformed/missing ownership are
-  excluded. Known camel/Pascal response variants are supported.
-- A second native-only projection runs before WebCrypto, so an older/full sync
-  response does not cause organization decryption. Native navigation/search,
-  item assignment, bulk actions and settings omit organization destinations.
-  New items use the personal vault. Personal folder moves still work.
-- Chrome CSV import was already personal-only; it retains its existing account
-  binding, preview, limits, duplicate/conflict checks, explicit confirmation and
-  encrypted-create-only behavior. Its sync and writes now also carry the scope.
-  Browser destination preferences are preserved when the native app saves an
-  item or settings. Native folder/category/item selection uses separate local
-  navigation keys, without importing an older shared-collection selection.
-
-**Boundary:** Vaultwarden still returns the user's full authorized encrypted
-`/sync` to the Warden PHP proxy. Warden filters it before HTTP delivery to the
-native web view. This is more than hiding controls, but it is not a narrower
-Vaultwarden token/IAM permission or an upstream personal-only sync. It also does
-not retroactively erase data loaded by an older running page. Account settings
-and own account/master-password management remain account-wide. Per-target
-checks are not an atomic Vaultwarden transaction against simultaneous changes
-from another client; existing Vaultwarden authorization/conflict checks remain
-authoritative. No claim of a new security isolation boundary is made.
+Only a local source/package is authorized here: no server/device action,
+installation, IAM change, public push/tag/release or Android APK is performed.
 
 ## Native scanner contract, version 1
 
@@ -165,23 +127,27 @@ locking, form/context/eligibility changes clear pending data and invalidate late
 results. JS strings cannot be securely zeroed; references/timers are discarded
 promptly, without persisting the URI outside the existing form draft.
 
-## Local verification and still-required acceptance
+## Local verification and remaining acceptance
 
-Tests execute the actual controller, App load/operation functions, API adapter,
-QR component controller and bridge client with synthetic data. They cover
-native/browser separation, data projection before decryption, org operations
-and all attachment routes, hostile ownership/path/body variants, native and
-browser actions, QR validation, malformed/foreign replies, timeout, cancellation,
-form switches, read-only/expired state, confirmation and draft-only adoption.
-Existing SSO/onboarding, grant, key, relay, resume, import and phone-navigation
-tests remain required. Run `npm run verify` and a native-flag build, PHP coding
-standard and Psalm before handing off a candidate.
+Tests execute the real QR parser, bridge client, component and form adoption
+handler with synthetic QR values. They check optional native support without
+any personal-vault marker, allowed personal drafts, existing organization items,
+read-only/degraded forms, changed destinations, manual fallback, strict URI
+validation, error schemas, lifecycle/timeout/cancellation, confirmation and
+draft-only adoption. Existing SSO, onboarding, key/resume, relay, import and
+navigation suites remain required, together with l10n, ESLint, source/built
+preflight, PHP syntax/coding standard, Psalm and web/native builds.
 
-Still open: native camera implementation/review, real supported-device scanning,
-first camera permission, cancellation with unchanged form values, successful
-retry, screen-off/lifecycle behavior, existing-key replacement and explicit
-Save/reopen, normal browser organization acceptance and old 0.26 manual-entry
-acceptance. No physical-phone or production acceptance follows from local tests.
-The local package must use fresh web/native/personal/settings/update aliases
-and retain all prior production static assets byte-for-byte. Packaging is not
-authorization to install it or to enable the new app marker broadly.
+The complete local update archive retains all 140 JS/CSS assets of the last
+confirmed 176-file deployment byte-for-byte, selects new aliases and includes
+no personal-scope implementation. It is assembled from that already verified
+local snapshot, without treating it as a fresh production readback. The smaller
+standalone package is not a drop-in replacement for a production folder that
+contains older immutable assets.
+
+Still open: coordinated Android bridge/build review and actual handset camera
+acceptance, first permission prompt, cancel with intact form data, retry,
+screen-off and lifecycle behavior, explicit Save and reopen. Browser/shared
+vault and old 0.26 compatibility must also be accepted on real clients. Local
+checks cannot prove hardware behavior. Production installation and publication
+remain separate actions after coordination.

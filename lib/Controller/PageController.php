@@ -44,14 +44,10 @@ final class PageController extends Controller {
 				$response->addHeader('Pragma', 'no-cache');
 				return $response;
 			}
-			$entry = ZentralNativeClient::supportsPersonalVault($userAgent)
-				? AppConstants::PERSONAL_NATIVE_ENTRY : AppConstants::NATIVE_ENTRY;
+			$entry = AppConstants::NATIVE_ENTRY;
 		}
 		Util::addScript(AppConstants::APP_ID, $entry);
 		Util::addStyle(AppConstants::APP_ID, $entry);
-		$response = new TemplateResponse(AppConstants::APP_ID, 'main');
-		$response->addHeader('Cache-Control', 'no-store');
-		$response->addHeader('Vary', 'Cookie, User-Agent');
-		return $response;
+		return new TemplateResponse(AppConstants::APP_ID, 'main');
 	}
 }

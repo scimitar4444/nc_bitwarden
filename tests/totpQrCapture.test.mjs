@@ -72,6 +72,16 @@ test('scanner is an optional isolated bridge and capabilities never prompt the c
   assert.equal(old.requests.length, 0); old.scanner.dispose()
 })
 
+test('scanner bridge works in the regular native view without any personal-vault marker', async () => {
+  const f = bridgeFixture()
+  f.view.navigator = { userAgent: 'MissionLebenPortal/0.27.0 MissionLebenBuild/112 MissionLebenMode/personal MissionLebenEnrollment/personal-employee MissionLebenWardenRelay/1 MissionLebenWardenNative/1 MissionLebenWardenResume/1' }
+  assert.equal(f.scanner.available, true)
+  const pending = f.scanner.request('capabilities')
+  f.reply({ scanTotp: true })
+  assert.deepEqual(await pending, { scanTotp: true })
+  f.scanner.dispose()
+})
+
 test('scanner rejects foreign origins, frames, query/hash and hidden pages', async () => {
   for (const change of [f => { f.view.top = {} }, f => { f.view.location.href += '?other' },
     f => { f.view.location.href += '#other' }, f => { f.view.location.href = 'https://foreign.test/' },
@@ -141,25 +151,50 @@ test('oversized UTF-8 native replies are rejected before parsing/adoption', asyn
 })
 
 const descriptor = parse(readFileSync(new URL('../src/components/TotpQrCapture.vue', import.meta.url), 'utf8')).descriptor
-function componentFixture(request = async operation => operation === 'capabilities' ? { scanTotp: true } : { uri }) {
+function componentFixture(request = async operation => operation === 'capabilities' ? { scanTotp: true } : { uri }, { available = true } = {}) {
   const mounted = []; const unmounted = []; const watches = []; const events = []
   const view = new EventTarget(); const document = new EventTarget(); document.visibilityState = 'visible'
   let cancellations = 0; let confirmations = true
-  const client = { available: true, request, cancel() { cancellations++ }, dispose() {} }
-  const props = { eligible: true, disabled: false, contextKey: 'own-synthetic-item' }
+  const client = { available, request, cancel() { cancellations++ }, dispose() {} }
+  const props = { enabled: true, eligible: true, disabled: false, contextKey: 'own-synthetic-item' }
   const source = descriptor.scriptSetup.content.replace(/^import[^\n]*\n/gm, '')
   const state = Function('ref', 'watch', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 't',
-    'ZentralTotpScanner', 'PERSONAL_VAULT_ONLY', 'parseScannedTotp', 'generateTotpPair', 'ZENTRAL_LOCK_EVENT',
+    'ZentralTotpScanner', 'parseScannedTotp', 'generateTotpPair', 'ZENTRAL_LOCK_EVENT',
     'window', 'document', 'confirm', 'setInterval', 'clearInterval',
     `${source};return {scan,reset,accept,preview,code,busy,supported,message};`)(
     Vue.ref, (_, cb) => watches.push(cb), cb => mounted.push(cb), cb => unmounted.push(cb), () => props,
-    () => (...args) => events.push(args), (_, text) => text, function () { return client }, true,
+    () => (...args) => events.push(args), (_, text) => text, function () { return client },
     parseScannedTotp, async () => ({ currentCode: '123456' }), ZENTRAL_LOCK_EVENT,
     view, document, () => confirmations, () => 1, () => {},
   )
   return { state, props, events, view, document, watches, mount: () => mounted[0](),
     unmount: () => unmounted[0](), denyConfirmation: () => { confirmations = false }, cancellations: () => cancellations }
 }
+
+test('ordinary browsers and old clients without a scanner keep manual entry with no camera or capability request', async () => {
+  for (const scenario of ['browser', 'old-native']) {
+    const requests = []
+    const f = componentFixture(async operation => { requests.push(operation); return { scanTotp: true } },
+      { available: scenario !== 'old-native' })
+    if (scenario === 'browser') f.props.enabled = false
+    await f.mount(); await f.state.scan()
+    assert.deepEqual(requests, [])
+    assert.equal(f.state.supported.value, false)
+    assert.deepEqual(f.events, [])
+    f.unmount()
+  }
+})
+
+test('an explicit unsupported capability keeps the manual field usable and never starts scanning', async () => {
+  const requests = []
+  const f = componentFixture(async operation => { requests.push(operation); return { scanTotp: false } })
+  await f.mount(); await f.state.scan()
+  assert.deepEqual(requests, ['capabilities'])
+  assert.equal(f.state.supported.value, false)
+  assert.equal(f.state.message.value, '')
+  assert.deepEqual(f.events, [])
+  f.unmount()
+})
 
 test('QR preview requires review and explicit acceptance; acceptance changes a draft only', async () => {
   const f = componentFixture(); await f.mount()

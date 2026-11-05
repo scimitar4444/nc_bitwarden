@@ -137,7 +137,7 @@
             class="bw-form__field"
           />
 
-          <div v-if="!personalOnly" class="bw-form__field">
+          <div class="bw-form__field">
             <label
               class="bw-form__label"
               for="bw-item-organization"
@@ -166,7 +166,7 @@
           </div>
 
           <NcNoteCard
-            v-if="!personalOnly && selectedType === 5 && form.organizationId"
+            v-if="selectedType === 5 && form.organizationId"
             type="warning"
             class="bw-form__ssh-organization-warning"
           >
@@ -179,7 +179,7 @@
           </NcNoteCard>
 
           <div
-            v-if="!personalOnly && form.organizationId"
+            v-if="form.organizationId"
             class="bw-form__field"
           >
             <label
@@ -534,7 +534,8 @@
             />
 
             <TotpQrCapture
-              v-if="!advancedMode && personalOnly && !headless"
+              v-if="!advancedMode && qrCaptureEligible"
+              :enabled="totpScannerEnabled"
               :eligible="qrCaptureEligible"
               :disabled="saving || sessionExpired"
               :context-key="item?.id || 'new'"
@@ -672,7 +673,8 @@
                 }}
               </p>
               <TotpQrCapture
-                v-if="advancedMode && personalOnly && !headless"
+                v-if="advancedMode && qrCaptureEligible"
+                :enabled="totpScannerEnabled"
                 :eligible="qrCaptureEligible"
                 :disabled="saving || sessionExpired"
                 :context-key="item?.id || 'new'"
@@ -1022,6 +1024,8 @@
 
 <script setup>
 import TotpQrCapture from './TotpQrCapture.vue'
+import { canCaptureTotp } from '../utils/totpQrTarget.js'
+import { parseScannedTotp } from '../utils/scannedTotp.js'
 import PasswordGenerator from './PasswordGenerator.vue'
 import SshKeyGenerator from './SshKeyGenerator.vue'
 import AttachmentManager from './AttachmentManager.vue'
@@ -1049,7 +1053,6 @@ import CreditCardOutlineIcon from 'vue-material-design-icons/CreditCardOutline.v
 import IdentityOutlineIcon from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
-import { isPersonalItem } from '../utils/vaultScope.js'
 import { VaultwardenApi } from '../services/api.js'
 import {
   decryptCipher,
@@ -1068,7 +1071,7 @@ import {
 } from '../utils/ownerTransfer.js'
 
 const props = defineProps({
-  personalOnly: { type: Boolean, default: false },
+  totpScannerEnabled: { type: Boolean, default: false },
   sessionExpired: { type: Boolean, default: false },
   userKey: { type: Object, required: true },
   vaultUserId: { type: String, required: true },
@@ -1604,17 +1607,21 @@ const availableCollections = computed(() => props.collections.filter(collection 
 const selectedCollections = computed(() => availableCollections.value.filter(collection => collectionIsSelected(collection.id)))
 const collectionResults = computed(() => availableCollections.value.filter(collection => !collectionIsSelected(collection.id)).filter(collection => !collection.readOnly).filter(collection => collectionMatchesQuery(collection, collectionSearch.value)))
 
-const qrCaptureEligible = computed(() => props.personalOnly
-  && Number(selectedType.value) === 1 && !props.headless && !passwordRestricted.value
-  && !props.item?.decryptionFailed && props.item?.edit !== false
-  && (!props.item?.id || isPersonalItem(props.item)))
+const qrCaptureEligible = computed(() => props.totpScannerEnabled && canCaptureTotp({
+  item: props.item, type: selectedType.value, organizationId: form.organizationId,
+  collectionIds: form.collectionIds, headless: props.headless,
+}))
 
 function acceptScannedTotp(uri) {
-  if (qrCaptureEligible.value && !saving.value && !props.sessionExpired) form.totp = uri
+  if (!qrCaptureEligible.value || saving.value || props.sessionExpired) return
+  try {
+    form.totp = parseScannedTotp(uri).uri
+  } catch {
+    error.value = t('nc_bitwarden', 'This QR code is not a supported TOTP setup code.')
+  }
 }
 
 const canSave = computed(() => {
-  if (props.personalOnly && (form.organizationId || form.collectionIds.length || (props.item?.id && !isPersonalItem(props.item)))) return false
   if (!form.name.trim() || fieldEditor.open || invalidLinkedFieldCount.value > 0) return false
   if (form.organizationId && targetCollectionIds().length === 0) return false
   if (selectedType.value === 5) {
