@@ -97,7 +97,6 @@ async function scan() {
 
 function accept() {
   if (!props.enabled || !props.eligible || props.disabled || busy.value || !preview.value) return
-  if (!confirm(t('nc_bitwarden', 'Use the scanned TOTP key in this item? Any existing TOTP key in the form will be replaced.'))) return
   emit('accept', preview.value.uri)
   reset()
 }

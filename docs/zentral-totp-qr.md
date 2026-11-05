@@ -118,8 +118,9 @@ parser's integer clamping or algorithm normalization to accept invalid QR data.
 Errors are fixed codes and never include the scanned input.
 
 The preview shows issuer/account and a live current code, never the seed/URI.
-The user checks the service, explicitly chooses “Use in this item” and confirms
-replacement of an existing form key. This changes **only `form.totp`**. The
+The user checks the service and explicitly chooses “Use in this item”. This
+single action replaces an existing form key without a second browser dialog
+and changes **only `form.totp`**. Repeated clicks after adoption emit nothing. The
 existing item Save action performs the normal encryption and API write; no new
 item, implicit save, clipboard operation or native persistence is introduced.
 Cancel/discard closes the preview and preserves the prior form value. Hiding,
@@ -133,21 +134,28 @@ Tests execute the real QR parser, bridge client, component and form adoption
 handler with synthetic QR values. They check optional native support without
 any personal-vault marker, allowed personal drafts, existing organization items,
 read-only/degraded forms, changed destinations, manual fallback, strict URI
-validation, error schemas, lifecycle/timeout/cancellation, confirmation and
-draft-only adoption. Existing SSO, onboarding, key/resume, relay, import and
+validation, error schemas, lifecycle/timeout/cancellation, no adoption before
+the explicit action and exactly one immediate draft-only adoption without a
+browser confirmation. Existing SSO, onboarding, key/resume, relay, import and
 navigation suites remain required, together with l10n, ESLint, source/built
 preflight, PHP syntax/coding standard, Psalm and web/native builds.
 
-The complete local update archive retains all 140 JS/CSS assets of the last
-confirmed 176-file deployment byte-for-byte, selects new aliases and includes
+The complete local update archive retains all 156 JS/CSS assets of the last
+confirmed 193-file scanner-only deployment byte-for-byte, selects new aliases and includes
 no personal-scope implementation. It is assembled from that already verified
 local snapshot, without treating it as a fresh production readback. The smaller
 standalone package is not a drop-in replacement for a production folder that
 contains older immutable assets.
 
-Still open: coordinated Android bridge/build review and actual handset camera
-acceptance, first permission prompt, cancel with intact form data, retry,
-screen-off and lifecycle behavior, explicit Save and reopen. Browser/shared
+The Android owner reports real TCL acceptance of camera, QR reading, draft
+adoption, explicit Save and reopen with a running TOTP code on app 0.27.0/112
+(source `2321e3d28ce54671883a2d8a7bc43a8f7ed11c87`). The first camera permission
+prompt interrupts that attempt; a second explicit scan works. No vault content,
+seeds or generated codes are retained in the evidence.
+
+Still open on the handset: adoption without the second dialog after this
+update, discard with intact form data, and camera closure on cancel/screen-off.
+Browser/shared
 vault and old 0.26 compatibility must also be accepted on real clients. Local
 checks cannot prove hardware behavior. Production installation and publication
 remain separate actions after coordination.

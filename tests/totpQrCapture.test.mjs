@@ -154,21 +154,21 @@ const descriptor = parse(readFileSync(new URL('../src/components/TotpQrCapture.v
 function componentFixture(request = async operation => operation === 'capabilities' ? { scanTotp: true } : { uri }, { available = true } = {}) {
   const mounted = []; const unmounted = []; const watches = []; const events = []
   const view = new EventTarget(); const document = new EventTarget(); document.visibilityState = 'visible'
-  let cancellations = 0; let confirmations = true
+  let cancellations = 0
   const client = { available, request, cancel() { cancellations++ }, dispose() {} }
   const props = { enabled: true, eligible: true, disabled: false, contextKey: 'own-synthetic-item' }
   const source = descriptor.scriptSetup.content.replace(/^import[^\n]*\n/gm, '')
   const state = Function('ref', 'watch', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 't',
     'ZentralTotpScanner', 'parseScannedTotp', 'generateTotpPair', 'ZENTRAL_LOCK_EVENT',
-    'window', 'document', 'confirm', 'setInterval', 'clearInterval',
+    'window', 'document', 'setInterval', 'clearInterval',
     `${source};return {scan,reset,accept,preview,code,busy,supported,message};`)(
     Vue.ref, (_, cb) => watches.push(cb), cb => mounted.push(cb), cb => unmounted.push(cb), () => props,
     () => (...args) => events.push(args), (_, text) => text, function () { return client },
     parseScannedTotp, async () => ({ currentCode: '123456' }), ZENTRAL_LOCK_EVENT,
-    view, document, () => confirmations, () => 1, () => {},
+    view, document, () => 1, () => {},
   )
   return { state, props, events, view, document, watches, mount: () => mounted[0](),
-    unmount: () => unmounted[0](), denyConfirmation: () => { confirmations = false }, cancellations: () => cancellations }
+    unmount: () => unmounted[0](), cancellations: () => cancellations }
 }
 
 test('ordinary browsers and old clients without a scanner keep manual entry with no camera or capability request', async () => {
@@ -196,21 +196,22 @@ test('an explicit unsupported capability keeps the manual field usable and never
   f.unmount()
 })
 
-test('QR preview requires review and explicit acceptance; acceptance changes a draft only', async () => {
+test('QR preview adopts exactly once on explicit acceptance without a second dialog; Save stays separate', async () => {
   const f = componentFixture(); await f.mount()
   await f.state.scan()
   assert.equal(f.state.preview.value.account, 'synthetic@example.test')
   assert.equal(f.state.code.value, '123456')
   assert.deepEqual(f.events, [])
-  f.denyConfirmation(); f.state.accept(); assert.deepEqual(f.events, [])
-  f.unmount()
-  const g = componentFixture(); await g.mount(); await g.state.scan(); g.state.accept()
-  assert.deepEqual(g.events, [['accept', parseScannedTotp(uri).uri]])
-  assert.equal(g.state.preview.value, null)
-  assert.equal(g.state.code.value, '')
-  assert.doesNotMatch(descriptor.scriptSetup.content, /VaultwardenApi|clipboard|localStorage|sessionStorage|console\./u)
+  // No browser confirm is provided: one explicit Adopt action must suffice.
+  f.state.accept()
+  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
+  assert.equal(f.state.preview.value, null)
+  assert.equal(f.state.code.value, '')
+  f.state.accept()
+  assert.deepEqual(f.events, [['accept', parseScannedTotp(uri).uri]])
+  assert.doesNotMatch(descriptor.scriptSetup.content, /\bconfirm\s*\(|VaultwardenApi|clipboard|localStorage|sessionStorage|console\./u)
   assert.doesNotMatch(descriptor.template.content, /preview\.uri|secret|seed/u)
-  g.unmount()
+  f.unmount()
 })
 
 test('closing/changing the form or locking discards QR state without writing or adopting late data', async () => {
