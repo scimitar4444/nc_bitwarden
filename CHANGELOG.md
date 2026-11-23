@@ -4,12 +4,21 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
+### Folder navigation and collection compatibility
+
+- Distinguish personal and shared folders and show a visible new-folder action
+- Add a plus action on shared folders to create a child in the selected parent
+  and organization, including visible intermediate paths
+- Delete organization collections through the supported upstream DELETE route
+  while preserving existing session and permission checks
+- Avoid suggesting that users change their configured server URL for every 404
+
 ### Optional TOTP QR capture (local candidate)
 
 - Prepare QR capture in editable personal login/TOTP drafts through an optional
   native camera bridge, without restricting the vault to personal contents
-- Validate single-account TOTP QR data, review issuer/account/current code and
-  explicitly adopt it into the draft before the existing encrypted Save action
+- Validate single-account TOTP QR data and insert it directly into the active
+  editable draft after an explicit scan, keeping encrypted Save separate
 - Preserve personal and organization access, actions and search in both browser
   and native clients; older apps keep manual TOTP entry
 - Keep the separate personal-vault restriction deferred and outside this package

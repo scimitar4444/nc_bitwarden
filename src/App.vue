@@ -197,7 +197,7 @@
             @create-folder="openFolderDialog()"
             @edit-folder="openFolderDialog($event)"
             @delete-folder="deleteFolder"
-            @create-collection="openCollectionDialog()"
+            @create-collection="openCollectionDialog(null, $event)"
             @edit-collection="openCollectionDialog($event)"
             @delete-collection="deleteCollection"
             @drop-folder="moveItemsToFolder"
@@ -392,6 +392,7 @@
     <CollectionDialog
       v-if="showCollectionDialog"
       :collection="editCollection"
+      :parent-collection="newCollectionParent"
       :collections="collections"
       :organizations="organizations"
       :organization-keys="organizationKeys"
@@ -621,6 +622,7 @@ const showFolderDialog = ref(false)
 const editFolder = ref(null)
 const showCollectionDialog = ref(false)
 const editCollection = ref(null)
+const newCollectionParent = ref(null)
 const showPasswordGenerator = ref(false)
 const showWardenSettings = ref(false)
 const showChromeImport = ref(false)
@@ -1065,6 +1067,7 @@ async function setInterfaceMode(mode) {
     editFolder.value = null
     showCollectionDialog.value = false
     editCollection.value = null
+    newCollectionParent.value = null
     closeBulkAction()
   }
 
@@ -1868,14 +1871,16 @@ async function deleteFolder(folder) {
   }
 }
 
-function openCollectionDialog(collection = null) {
+function openCollectionDialog(collection = null, parent = null) {
   editCollection.value = collection
+  newCollectionParent.value = collection ? null : parent
   showCollectionDialog.value = true
 }
 
 function closeCollectionDialog() {
   showCollectionDialog.value = false
   editCollection.value = null
+  newCollectionParent.value = null
 }
 
 async function onCollectionSaved() {
@@ -1890,7 +1895,7 @@ async function deleteCollection(collection) {
     alert(
       t(
         'nc_bitwarden',
-        'This collection has {count} subcollections and therefore cannot be deleted yet.',
+        'This shared folder has {count} subfolders and therefore cannot be deleted yet.',
         { count: descendants.length },
       ),
     )
@@ -1905,7 +1910,7 @@ async function deleteCollection(collection) {
 
   const collectionPrompt = t(
     'nc_bitwarden',
-    'Really delete collection {name}?',
+    'Really delete shared folder {name}?',
     { name: collection.name },
   )
 
@@ -1968,7 +1973,7 @@ async function deleteCollection(collection) {
       exception?.response?.data?.error
       || t(
         'nc_bitwarden',
-        'The collection could not be deleted.',
+        'The shared folder could not be deleted.',
       ),
     )
   }

@@ -226,14 +226,14 @@
             />
 
             <span class="bw-vault__section-title">
-              {{ t('nc_bitwarden', 'Folders') }}
+              {{ t('nc_bitwarden', 'Personal folders') }}
             </span>
           </button>
 
           <button
             v-if="advancedMode"
             type="button"
-            class="bw-vault__section-action"
+            class="bw-vault__section-action bw-vault__create-action"
             :title="t(
               'nc_bitwarden',
               'Create new personal folder',
@@ -245,6 +245,7 @@
             @click.stop="$emit('create-folder')"
           >
             <PlusIcon :size="18" />
+            <span>{{ t('nc_bitwarden', 'New folder') }}</span>
           </button>
         </div>
 
@@ -385,7 +386,7 @@
             />
 
             <span class="bw-vault__section-title">
-              {{ t('nc_bitwarden', 'Collections') }}
+              {{ t('nc_bitwarden', 'Shared folders') }}
             </span>
           </button>
 
@@ -396,7 +397,7 @@
               bw-vault__section-title--static
             "
           >
-            {{ t('nc_bitwarden', 'Collections') }}
+            {{ t('nc_bitwarden', 'Shared folders') }}
           </span>
 
           <button
@@ -405,12 +406,13 @@
                 && canCreateCollection
             "
             type="button"
-            class="bw-vault__section-action"
-            :title="t('nc_bitwarden', 'Create new collection')"
-            :aria-label="t('nc_bitwarden', 'Create new collection')"
+            class="bw-vault__section-action bw-vault__create-action"
+            :title="t('nc_bitwarden', 'Create shared folder')"
+            :aria-label="t('nc_bitwarden', 'Create shared folder')"
             @click.stop="$emit('create-collection')"
           >
             <PlusIcon :size="18" />
+            <span>{{ t('nc_bitwarden', 'New folder') }}</span>
           </button>
         </div>
 
@@ -426,15 +428,15 @@
           <input
             v-model="collectionSearch"
             type="search"
-            :placeholder="t('nc_bitwarden', 'Filter collection names…')"
+            :placeholder="t('nc_bitwarden', 'Filter shared folder names…')"
             autocomplete="off"
           >
 
           <button
             v-if="collectionSearch"
             type="button"
-            :title="t('nc_bitwarden', 'Clear collection search')"
-            :aria-label="t('nc_bitwarden', 'Clear collection search')"
+            :title="t('nc_bitwarden', 'Clear shared folder filter')"
+            :aria-label="t('nc_bitwarden', 'Clear shared folder filter')"
             @click="collectionSearch = ''"
           >
             <CloseIcon :size="16" />
@@ -537,22 +539,34 @@
                 && (
                   collection.canManage
                   || collection.canDelete
+                  || canCreateCollectionInOrg(collection.organizationId)
                 )
             "
             class="bw-folder-row__actions"
           >
+            <button
+              v-if="canCreateCollectionInOrg(collection.organizationId)"
+              type="button"
+              class="bw-folder-row__action"
+              :title="t('nc_bitwarden', 'Create subfolder in {name}', { name: collection.path })"
+              :aria-label="t('nc_bitwarden', 'Create subfolder in {name}', { name: collection.path })"
+              @click.stop="$emit('create-collection', collection)"
+            >
+              <PlusIcon :size="16" />
+            </button>
+
             <button
               v-if="collection.canManage"
               type="button"
               class="bw-folder-row__action"
               :title="t(
                 'nc_bitwarden',
-                'Rename collection {name}',
+                'Rename shared folder {name}',
                 { name: collection.path },
               )"
               :aria-label="t(
                 'nc_bitwarden',
-                'Rename collection {name}',
+                'Rename shared folder {name}',
                 { name: collection.path },
               )"
               @click.stop="$emit('edit-collection', collection)"
@@ -566,12 +580,12 @@
               class="bw-folder-row__action"
               :title="t(
                 'nc_bitwarden',
-                'Delete collection {name}',
+                'Delete shared folder {name}',
                 { name: collection.path },
               )"
               :aria-label="t(
                 'nc_bitwarden',
-                'Delete collection {name}',
+                'Delete shared folder {name}',
                 { name: collection.path },
               )"
               @click.stop="$emit('delete-collection', collection)"
@@ -1168,6 +1182,13 @@ const canCreateCollection = computed(() =>
     organization => organization.canCreateCollections,
   ),
 )
+
+function canCreateCollectionInOrg(organizationId) {
+  return (props.organizations ?? []).some(organization =>
+    normalizeId(organization.id) === normalizeId(organizationId)
+    && organization.canCreateCollections,
+  )
+}
 
 const sortedFolders = computed(() => {
   return [...(props.folders ?? [])].sort((a, b) =>
@@ -2404,6 +2425,16 @@ watch(
   background: transparent;
   color: var(--color-main-text);
   cursor: pointer;
+}
+
+.bw-vault__create-action {
+  width: auto;
+  min-height: 32px;
+  gap: 0.3rem;
+  padding: 0.2rem 0.4rem;
+  color: var(--color-primary-element);
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .bw-vault__section-action:hover {

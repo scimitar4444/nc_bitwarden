@@ -1054,8 +1054,8 @@ final class VaultwardenProxyService {
 			}
 
 			if ((int)$response->getStatusCode() === 404) {
-				return 'API-Endpunkt nicht gefunden (404) – '
-				. 'URL in den Einstellungen prüfen';
+				return 'Die angefragte Ressource oder der API-Endpunkt '
+				. 'wurde nicht gefunden (404).';
 			}
 		}
 

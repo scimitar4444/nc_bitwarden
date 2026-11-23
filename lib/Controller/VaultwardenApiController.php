@@ -512,8 +512,8 @@ final class VaultwardenApiController extends Controller {
 		string $collectionId,
 	): JSONResponse {
 		return $this->proxy(
-			'POST',
-			"/organizations/$organizationId/collections/$collectionId/delete"
+			'DELETE',
+			"/organizations/$organizationId/collections/$collectionId"
 		);
 	}
 
@@ -523,8 +523,8 @@ final class VaultwardenApiController extends Controller {
 		string $collectionId,
 	): JSONResponse {
 		return $this->proxy(
-			'POST',
-			"/organizations/$organizationId/collections/$collectionId/delete"
+			'DELETE',
+			"/organizations/$organizationId/collections/$collectionId"
 		);
 	}
 

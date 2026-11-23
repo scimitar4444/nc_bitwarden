@@ -1,12 +1,17 @@
 <template>
   <NcDialog
     :name="collection
-      ? t('nc_bitwarden', 'Rename collection')
-      : t('nc_bitwarden', 'New collection')"
+      ? t('nc_bitwarden', 'Rename shared folder')
+      : parentCollection
+        ? t('nc_bitwarden', 'New shared subfolder')
+        : t('nc_bitwarden', 'New shared folder')"
     size="small"
     @close="$emit('close')"
   >
     <div class="bw-collection-dialog">
+      <p class="bw-collection-dialog__hint">
+        {{ t('nc_bitwarden', 'Shared folders are organization collections. Your personal folders stay separate.') }}
+      </p>
       <div class="bw-collection-dialog__field">
         <label for="bw-collection-organization">
           {{ t('nc_bitwarden', 'Organization') }}
@@ -29,7 +34,7 @@
 
       <div class="bw-collection-dialog__field">
         <label for="bw-collection-parent">
-          {{ t('nc_bitwarden', 'Below') }}
+          {{ t('nc_bitwarden', 'Parent folder') }}
         </label>
 
         <NcSelect
@@ -41,13 +46,13 @@
           :clearable="false"
           :searchable="true"
           :disabled="saving"
-          :placeholder="t('nc_bitwarden', 'Search collection…')"
+          :placeholder="t('nc_bitwarden', 'Search shared folders…')"
         />
       </div>
 
       <NcTextField
         v-model="name"
-        :label="t('nc_bitwarden', 'Collection name')"
+        :label="t('nc_bitwarden', 'Folder name')"
         :disabled="saving"
         @keyup.enter="save"
       />
@@ -102,6 +107,10 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  parentCollection: {
+    type: Object,
+    default: null,
+  },
   collections: {
     type: Array,
     default: () => [],
@@ -123,9 +132,12 @@ const existingParts = String(props.collection?.name ?? '')
   .filter(Boolean)
 
 const name = ref(existingParts.pop() ?? '')
-const parentPath = ref(existingParts.join('/'))
+const parentPath = ref(props.collection
+  ? existingParts.join('/')
+  : (props.parentCollection?.path ?? props.parentCollection?.name ?? ''))
 
 const initialOrganization = props.collection?.organizationId
+  ?? props.parentCollection?.organizationId
   ?? props.organizations.find(org => org.canCreateCollections)?.id
   ?? props.organizations[0]?.id
   ?? ''
@@ -168,16 +180,21 @@ const availableParents = computed(() => {
     )
 })
 
-const parentOptions = computed(() => [
-  {
-    value: '',
-    label: t('nc_bitwarden', 'Top level'),
-  },
-  ...availableParents.value.map(parent => ({
+const parentOptions = computed(() => {
+  const options = availableParents.value.map(parent => ({
     value: parent.name,
     label: parent.name,
-  })),
-])
+  }))
+  const initialParent = props.parentCollection
+  const path = initialParent?.path ?? initialParent?.name
+  // A visible intermediate folder can have children without its own stored collection.
+  if (!props.collection && path
+    && normalizeId(initialParent.organizationId) === normalizeId(organizationId.value)
+    && !options.some(option => option.value === path)) {
+    options.push({ value: path, label: path })
+  }
+  return [{ value: '', label: t('nc_bitwarden', 'Top level') }, ...options]
+})
 
 const completePath = computed(() => {
   const cleanName = name.value.trim()
@@ -474,6 +491,11 @@ async function save() {
   border-radius: var(--border-radius);
   background: var(--color-main-background);
   color: var(--color-main-text);
+}
+
+.bw-collection-dialog__hint {
+  margin: 0 0 0.75rem;
+  color: var(--color-text-maxcontrast);
 }
 
 .bw-collection-dialog__preview {
