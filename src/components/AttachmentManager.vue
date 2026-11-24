@@ -18,7 +18,7 @@
       <NcButton
         v-if="!readOnly"
         variant="primary"
-        :disabled="uploading || !ownerKey"
+        :disabled="uploading || !itemEncryptionKey"
         @click="openFilePicker"
       >
         {{
@@ -124,6 +124,7 @@ import {
   loadAttachmentLimit,
 } from '../services/attachmentLimit.js'
 import { VaultwardenApi } from '../services/api.js'
+import { cipherEncryptionKey } from '../services/crypto.js'
 import {
   downloadCipherAttachment,
   uploadCipherAttachment,
@@ -225,6 +226,8 @@ const ownerKey = computed(() => {
   return match?.[1] ?? null
 })
 
+const itemEncryptionKey = computed(() => cipherEncryptionKey(props.item, ownerKey.value))
+
 function emitChanged() {
   emit('changed', {
     cipherId: props.item.id,
@@ -302,7 +305,7 @@ async function uploadSelectedFile(event) {
     return
   }
 
-  if (!ownerKey.value) {
+  if (!itemEncryptionKey.value) {
     error.value =
       'Der benötigte Verschlüsselungsschlüssel fehlt.'
     return
@@ -315,7 +318,7 @@ async function uploadSelectedFile(event) {
     const created = await uploadCipherAttachment(
       props.item.id,
       file,
-      ownerKey.value,
+      itemEncryptionKey.value,
     )
 
     localAttachments.value = [

@@ -1055,6 +1055,8 @@ import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
 import { VaultwardenApi } from '../services/api.js'
 import {
+  cipherEncryptionKey,
+  cipherKeyForSave,
   decryptCipher,
   encryptString,
 } from '../services/crypto.js'
@@ -1751,9 +1753,12 @@ function originalOrganizationId() {
 function effectiveOrganizationId() {
   return form.organizationId || null
 }
-function getEncryptionKey() {
+function getOwnerKey() {
   const organizationId = effectiveOrganizationId()
   return organizationId ? getOrganizationKey(organizationId) : props.userKey
+}
+function getEncryptionKey() {
+  return cipherEncryptionKey(props.item, getOwnerKey())
 }
 function encrypt(value, key) { return encryptString(value, key.encKey, key.macKey) }
 
@@ -2023,8 +2028,7 @@ async function buildPayload() {
     )
   }
 
-  const encryptionKey = getEncryptionKey()
-  if (!encryptionKey) throw new Error(t('nc_bitwarden', 'The required encryption key is not available.'))
+  const { key: encryptionKey, encryptedKey } = await cipherKeyForSave(props.item, getOwnerKey(), ownerChanged())
   const payload = {
     // Vaultwarden expects the signed-in vault user's ID here, including
     // organization items. The owner and encryption key are set separately.
@@ -2038,9 +2042,10 @@ async function buildPayload() {
     reprompt: Number(form.reprompt) || 0,
   }
 
-  // Der Payload wird immer mit dem ausgewählten Zielbesitzer
-  // und dessen Schlüssel erzeugt.
+  // Der Besitzer erhält den bestehenden Eintragsschlüssel neu verpackt.
+  // Ältere Einträge ohne eigenen Schlüssel verwenden weiter den Besitzerschlüssel.
   payload.organizationId = effectiveOrganizationId()
+  if (encryptedKey) payload.key = encryptedKey
 
   /*
    * Optimistische Versionskontrolle:

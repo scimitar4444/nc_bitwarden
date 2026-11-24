@@ -653,6 +653,30 @@ export async function decryptSymmetricKey(
   }
 }
 
+/** Select the field/attachment wrapping key without falling back on a broken envelope. */
+export function cipherEncryptionKey(item, ownerKey) {
+  const valid = key => key?.encKey instanceof ArrayBuffer
+    && key?.macKey instanceof ArrayBuffer
+    && key.encKey.byteLength === 32 && key.macKey.byteLength === 32
+  if (!valid(ownerKey)) return null
+  const envelope = item?.encryptedItemKey
+  if (envelope === null || envelope === undefined || envelope === '') return ownerKey
+  return typeof envelope === 'string' && valid(item?.itemKey) ? item.itemKey : null
+}
+
+/** Preserve the item key on edit; rewrap it for the destination on ownership changes. */
+export async function cipherKeyForSave(item, ownerKey, ownerChanged = false) {
+  const key = cipherEncryptionKey(item, ownerKey)
+  if (!key) throw new Error('Der Verschlüsselungsschlüssel des Eintrags ist nicht verfügbar.')
+  const envelope = item?.encryptedItemKey
+  return {
+    key,
+    encryptedKey: envelope
+      ? (ownerChanged ? await encryptSymmetricKey(key, ownerKey) : envelope)
+      : null,
+  }
+}
+
 export async function encryptFileData(
   plaintext,
   key,
@@ -865,8 +889,9 @@ function organizationKeyForId(
  *
  * Field-level errors are recorded so the item can still be shown,
  * but the resulting item is marked read-only. Missing organization
- * keys reject the complete item because every field would otherwise
- * be decrypted with the wrong key.
+ * keys reject the complete item. Optional per-item keys are unwrapped
+ * first; an unreadable envelope leaves the item read-only without
+ * retrying field decryption with an unrelated owner key.
  */
 export async function decryptCipher(
   cipher,
@@ -878,14 +903,14 @@ export async function decryptCipher(
     ?? cipher.organizationId
     ?? null
 
-  const key = organizationId
+  const ownerKey = organizationId
     ? organizationKeyForId(
       organizationId,
       organizationKeys,
     )
     : userKey
 
-  if (!key?.encKey || !key?.macKey) {
+  if (!ownerKey?.encKey || !ownerKey?.macKey) {
     throw new Error(
       organizationId
         ? `Kein Organisationsschlüssel für Eintrag ${cipher.Id ?? cipher.id ?? ''}`
@@ -894,6 +919,17 @@ export async function decryptCipher(
   }
 
   const decryptionErrors = []
+  const encryptedItemKey = cipher.Key ?? cipher.key ?? null
+  let key = ownerKey
+  if (encryptedItemKey !== null && encryptedItemKey !== '') {
+    try {
+      key = await decryptSymmetricKey(encryptedItemKey, ownerKey)
+    } catch {
+      key = null
+      decryptionErrors.push('key')
+      console.warn('[nc_bitwarden] Eintragsschlüssel konnte nicht entschlüsselt werden.')
+    }
+  }
 
   const decrypt = async (
     value,
@@ -902,6 +938,8 @@ export async function decryptCipher(
     if (!value) {
       return ''
     }
+
+    if (!key) return ''
 
     try {
       return await decryptEncString(
@@ -980,6 +1018,8 @@ export async function decryptCipher(
       ?? cipher.deletedDate
       ?? null,
     organizationId,
+    encryptedItemKey,
+    itemKey: encryptedItemKey ? key : null,
     edit: canEdit,
     viewPassword: canViewPassword,
     decryptionFailed: false,
@@ -1054,6 +1094,7 @@ export async function decryptCipher(
       )
 
       try {
+        if (!key) throw new Error('Der Eintragsschlüssel ist nicht verfügbar.')
         const attachmentKey = encryptedKey
           ? await decryptSymmetricKey(
             encryptedKey,

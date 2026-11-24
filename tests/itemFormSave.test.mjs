@@ -7,7 +7,10 @@ import { babelParse, compileScript, parse } from 'vue/compiler-sfc'
 
 import {
   decryptEncString,
+  decryptSymmetricKey,
+  encryptSymmetricKey,
   generateUserSymmetricKey,
+  symmetricKeyToBuffer,
 } from '../src/services/crypto.js'
 
 const formUrl = new URL('../src/components/ItemForm.vue', import.meta.url)
@@ -57,6 +60,7 @@ function existingItem(owner = null) {
 async function itemForm(options = {}) {
   const requests = []
   const saved = []
+  const attachmentCopies = []
   const props = {
     userKey: personalKey,
     vaultUserId: accountId,
@@ -100,7 +104,7 @@ async function itemForm(options = {}) {
     } else if (moduleName === '../services/api.js') {
       module = { VaultwardenApi: api }
     } else if (moduleName === '../services/attachments.js') {
-      module = { copyCipherAttachments: async () => {} }
+      module = { copyCipherAttachments: async (...args) => { attachmentCopies.push(args) } }
     } else if (moduleName.endsWith('.vue') || moduleName.startsWith('@nextcloud/vue/')) {
       module = { default: {} }
     } else {
@@ -126,7 +130,7 @@ async function itemForm(options = {}) {
       return () => null
     },
   }, props))
-  return { model, requests, saved }
+  return { model, requests, saved, attachmentCopies }
 }
 
 async function plaintext(encrypted, key) {
@@ -221,6 +225,71 @@ for (const target of [null, otherOrganizationId]) {
     await assert.rejects(plaintext(payload.login.password, organizationKey))
   })
 }
+
+async function keyedItem(owner = null) {
+  const itemKey = generateUserSymmetricKey()
+  return { ...existingItem(owner), itemKey,
+    encryptedItemKey: await encryptSymmetricKey(itemKey, owner ? organizationKey : personalKey) }
+}
+
+for (const owner of [null, organizationId]) {
+  test(`editing a keyed ${owner ? 'shared' : 'personal'} item keeps its envelope and readable content`, async () => {
+    const item = await keyedItem(owner)
+    const f = await itemForm({ item })
+    f.model.form.password = 'Changed synthetic password'
+    await f.model.save()
+    assert.equal(f.model.error.value, ''); assert.equal(f.requests.length, 1)
+    const payload = f.requests[0].args[1]
+    assert.equal(payload.key, item.encryptedItemKey)
+    assert.equal(await plaintext(payload.name, item.itemKey), item.name)
+    assert.equal(await plaintext(payload.login.password, item.itemKey), 'Changed synthetic password')
+    assert.equal(f.saved[0].item.login.password, 'Changed synthetic password')
+    assert.equal(f.saved[0].item.decryptionFailed, false)
+    assert.equal(f.saved[0].item.encryptedItemKey, item.encryptedItemKey)
+  })
+}
+
+for (const [sourceOwner, targetOwner] of [[null, organizationId], [organizationId, null], [organizationId, otherOrganizationId]]) {
+  test(`keyed ownership transfer ${sourceOwner ?? 'personal'} to ${targetOwner ?? 'personal'} rewraps for the correct destination`, async () => {
+    const item = await keyedItem(sourceOwner)
+    const f = await itemForm({ item })
+    f.model.form.organizationId = targetOwner ?? ''
+    f.model.form.collectionIds = targetOwner ? [`collection-${targetOwner}`] : []
+    await f.model.save()
+    assert.equal(f.model.error.value, '')
+    const request = f.requests[0]
+    const payload = request.method === 'shareCipher' ? request.args[1].cipher : request.args[0].cipher
+    const destinationKey = targetOwner === otherOrganizationId ? otherOrganizationKey : targetOwner ? organizationKey : personalKey
+    const oldOwnerKey = sourceOwner ? organizationKey : personalKey
+    assert.deepEqual(symmetricKeyToBuffer(await decryptSymmetricKey(payload.key, destinationKey)), symmetricKeyToBuffer(item.itemKey))
+    await assert.rejects(decryptSymmetricKey(payload.key, oldOwnerKey))
+    assert.equal(await plaintext(payload.login.password, item.itemKey), 'test-password')
+    assert.equal(f.saved[0].item.decryptionFailed, false)
+    assert.equal(f.saved[0].item.name, item.name)
+  })
+}
+
+test('attachment transfer uses the item key for filenames and key wrapping at its destination', async () => {
+  const item = await keyedItem(organizationId)
+  item.attachments = [{ id: 'synthetic-attachment', fileName: 'Example.txt', key: generateUserSymmetricKey() }]
+  const f = await itemForm({ item })
+  f.model.form.organizationId = otherOrganizationId
+  f.model.form.collectionIds = [`collection-${otherOrganizationId}`]
+  await f.model.save()
+  assert.equal(f.model.error.value, '')
+  assert.equal(f.attachmentCopies.length, 1)
+  assert.deepEqual(symmetricKeyToBuffer(f.attachmentCopies[0][2]), symmetricKeyToBuffer(item.itemKey))
+  assert.deepEqual(f.requests.map(request => request.method), ['createOrganizationCipher', 'deleteCipher'])
+})
+
+test('a missing unwrapped item key blocks writes and retains the draft', async () => {
+  const item = await keyedItem(organizationId); item.itemKey = null
+  const f = await itemForm({ item })
+  f.model.form.name = 'Draft must survive'
+  await f.model.save()
+  assert.equal(f.requests.length, 0)
+  assert.equal(f.model.form.name, 'Draft must survive')
+})
 
 test('missing profile identity prevents sending a save request and retains the edits', async t => {
   t.mock.method(console, 'error', () => {})

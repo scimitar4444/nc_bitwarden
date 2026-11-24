@@ -4,6 +4,16 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
+### Per-item encryption compatibility
+
+- Unwrap optional Bitwarden cipher keys before decrypting names, login fields,
+  custom fields, password history, passkeys and attachment metadata
+- Preserve the existing item-key envelope on save and rewrap it for the destination
+  when moving between personal and organization vaults
+- Use the item key for attachment uploads, transfers and legacy attachment fallback
+- Keep entries with unreadable item keys read-only without falling back to an
+  unrelated owner key
+
 ### Folder navigation and collection compatibility
 
 - Prepare opt-in scoped folder creation, atomic name-only renaming and empty-folder deletion for ordinary
