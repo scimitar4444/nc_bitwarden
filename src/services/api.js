@@ -337,6 +337,18 @@ export const VaultwardenApi = {
     ).data
   },
 
+  async createSharedSubfolder(organizationId, parentId, name) {
+    return (await axios.post(base(`/api/organizations/${organizationId}/shared-folders`), { parentId, name })).data
+  },
+
+  async renameSharedFolders(organizationId, renames) {
+    return (await axios.put(base(`/api/organizations/${organizationId}/shared-folders/names`), { renames })).data
+  },
+
+  async deleteEmptySharedFolder(organizationId, collectionId) {
+    return (await axios.delete(base(`/api/organizations/${organizationId}/shared-folders/${collectionId}`))).data
+  },
+
   async updateCollection(organizationId, collectionId, data) {
     return (
       await axios.post(

@@ -45,7 +45,7 @@
           :reduce="option => option.value"
           :clearable="false"
           :searchable="true"
-          :disabled="saving"
+          :disabled="saving || Boolean(collection && !canCreateAtTopLevel)"
           :placeholder="t('nc_bitwarden', 'Search shared folders…')"
         />
       </div>
@@ -145,6 +145,19 @@ const initialOrganization = props.collection?.organizationId
 const organizationId = ref(initialOrganization)
 const saving = ref(false)
 const error = ref('')
+const canCreateAtTopLevel = computed(() => props.organizations.some(org =>
+  normalizeId(org.id) === normalizeId(organizationId.value) && org.canCreateCollections,
+))
+const scopedRename = computed(() => props.collection?.manageFolders === true)
+const scopedParentMatches = computed(() => props.collections.filter(parent =>
+  normalizeId(parent.organizationId) === normalizeId(organizationId.value)
+    && parent.name === parentPath.value && parent.manageFolders === true,
+))
+const selectedParent = computed(() => {
+  const initial = props.parentCollection
+  const exact = scopedParentMatches.value.find(parent => normalizeId(parent.id) === normalizeId(initial?.id))
+  return exact ?? (scopedParentMatches.value.length === 1 ? scopedParentMatches.value[0] : null)
+})
 
 const availableOrganizations = computed(() => {
   if (props.collection) {
@@ -153,7 +166,9 @@ const availableOrganizations = computed(() => {
     )
   }
 
-  return props.organizations.filter(org => org.canCreateCollections)
+  return props.organizations.filter(org => org.canCreateCollections
+    || (normalizeId(org.id) === normalizeId(props.parentCollection?.organizationId)
+      && props.parentCollection?.manageFolders === true))
 })
 
 const availableParents = computed(() => {
@@ -164,6 +179,7 @@ const availableParents = computed(() => {
       normalizeId(candidate.organizationId)
         === normalizeId(organizationId.value),
     )
+    .filter(candidate => canCreateAtTopLevel.value || candidate.manageFolders === true)
     .filter(candidate =>
       normalizeId(candidate.id)
         !== normalizeId(props.collection?.id),
@@ -193,7 +209,13 @@ const parentOptions = computed(() => {
     && !options.some(option => option.value === path)) {
     options.push({ value: path, label: path })
   }
-  return [{ value: '', label: t('nc_bitwarden', 'Top level') }, ...options]
+  if (props.collection && !canCreateAtTopLevel.value) {
+    const originalParent = existingParts.join('/')
+    return [{ value: originalParent, label: originalParent || t('nc_bitwarden', 'Top level') }]
+  }
+  return canCreateAtTopLevel.value
+    ? [{ value: '', label: t('nc_bitwarden', 'Top level') }, ...options]
+    : options
 })
 
 const completePath = computed(() => {
@@ -213,6 +235,8 @@ const canSave = computed(() =>
   Boolean(
     organizationId.value
     && completePath.value
+    && !(scopedParentMatches.value.length > 1 && !selectedParent.value)
+    && (props.collection || canCreateAtTopLevel.value || selectedParent.value)
     && props.organizationKeys[organizationId.value],
   ),
 )
@@ -332,8 +356,12 @@ async function save() {
           orgKey.macKey,
         )
 
-        const descendantPayload =
-          await buildCollectionUpdatePayload(
+        if (scopedRename.value && descendant.manageFolders !== true) {
+          throw new Error(t('nc_bitwarden', 'You cannot rename this folder because a subfolder is outside your managed area.'))
+        }
+        const descendantPayload = scopedRename.value
+          ? { name: encryptedDescendantName }
+          : await buildCollectionUpdatePayload(
             descendant.id,
             encryptedDescendantName,
           )
@@ -348,7 +376,15 @@ async function save() {
 
     let raw
 
-    if (props.collection) {
+    if (props.collection && scopedRename.value) {
+      const response = await VaultwardenApi.renameSharedFolders(organizationId.value, [
+        { id: props.collection.id, name: encryptedName },
+        ...descendantUpdates.map(update => ({ id: update.collection.id, name: update.payload.name })),
+      ])
+      raw = (response?.Data ?? response?.data ?? []).find(entry =>
+        normalizeId(responseValue(entry, 'Id', 'id')) === normalizeId(props.collection.id),
+      )
+    } else if (props.collection) {
       const payload = await buildCollectionUpdatePayload(
         props.collection.id,
         encryptedName,
@@ -371,6 +407,8 @@ async function save() {
           update.payload,
         )
       }
+    } else if (selectedParent.value) {
+      raw = await VaultwardenApi.createSharedSubfolder(organizationId.value, selectedParent.value.id, encryptedName)
     } else {
       raw = await VaultwardenApi.createCollection(
         organizationId.value,
@@ -436,6 +474,11 @@ async function save() {
       manage:
         responseValue(raw, 'Manage', 'manage')
         ?? props.collection?.manage
+        ?? false,
+
+      manageFolders:
+        responseValue(raw, 'ManageFolders', 'manageFolders')
+        ?? props.collection?.manageFolders
         ?? false,
 
       type:

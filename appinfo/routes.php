@@ -42,6 +42,9 @@ return [
 
 		['name' => 'vaultwarden_api#getCollectionDetails',    'url' => '/api/organizations/{organizationId}/collections/{collectionId}/details', 'verb' => 'GET'],
 		['name' => 'vaultwarden_api#createCollection',        'url' => '/api/organizations/{organizationId}/collections',                        'verb' => 'POST'],
+		['name' => 'vaultwarden_api#createSharedSubfolder',   'url' => '/api/organizations/{organizationId}/shared-folders', 'verb' => 'POST'],
+		['name' => 'vaultwarden_api#renameSharedFolders',     'url' => '/api/organizations/{organizationId}/shared-folders/names', 'verb' => 'PUT'],
+		['name' => 'vaultwarden_api#deleteEmptySharedFolder', 'url' => '/api/organizations/{organizationId}/shared-folders/{collectionId}', 'verb' => 'DELETE'],
 		['name' => 'vaultwarden_api#updateCollectionPost',    'url' => '/api/organizations/{organizationId}/collections/{collectionId}',         'verb' => 'POST'],
 		['name' => 'vaultwarden_api#updateCollectionPut',     'url' => '/api/organizations/{organizationId}/collections/{collectionId}',         'verb' => 'PUT'],
 		['name' => 'vaultwarden_api#deleteCollectionPost',    'url' => '/api/organizations/{organizationId}/collections/{collectionId}/delete',  'verb' => 'POST'],

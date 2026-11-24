@@ -6,6 +6,11 @@ All notable changes to Warden are documented in this file.
 
 ### Folder navigation and collection compatibility
 
+- Prepare opt-in scoped folder creation, atomic name-only renaming and empty-folder deletion for ordinary
+  organization members, using explicit per-folder server capabilities. Requires
+  the matching PostgreSQL Vaultwarden extension; existing roles and access stay
+  unchanged, and children copy the parent access assignments on creation.
+- Use the supported upstream PUT route when renaming legacy collections.
 - Distinguish personal and shared folders and show a visible new-folder action
 - Add a plus action on shared folders to create a child in the selected parent
   and organization, including visible intermediate paths

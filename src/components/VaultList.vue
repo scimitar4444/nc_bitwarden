@@ -539,13 +539,13 @@
                 && (
                   collection.canManage
                   || collection.canDelete
-                  || canCreateCollectionInOrg(collection.organizationId)
+                  || canCreateSubfolder(collection)
                 )
             "
             class="bw-folder-row__actions"
           >
             <button
-              v-if="canCreateCollectionInOrg(collection.organizationId)"
+              v-if="canCreateSubfolder(collection)"
               type="button"
               class="bw-folder-row__action"
               :title="t('nc_bitwarden', 'Create subfolder in {name}', { name: collection.path })"
@@ -1188,6 +1188,11 @@ function canCreateCollectionInOrg(organizationId) {
     normalizeId(organization.id) === normalizeId(organizationId)
     && organization.canCreateCollections,
   )
+}
+
+function canCreateSubfolder(collection) {
+  return (!collection.isVirtual && collection.manageFolders === true)
+    || canCreateCollectionInOrg(collection.organizationId)
 }
 
 const sortedFolders = computed(() => {

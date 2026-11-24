@@ -1298,6 +1298,7 @@ async function loadVault(initialSync = null) {
           readOnly: Boolean(collection.ReadOnly),
           hidePasswords: Boolean(collection.HidePasswords),
           manage: Boolean(collection.Manage),
+          manageFolders: collection.ManageFolders === true,
           type: collection.Type ?? 0,
         }
       }),
@@ -1763,23 +1764,21 @@ function decorateCollection(collection) {
   const permissions = organization?.permissions ?? {}
 
   const ownerOrAdmin = type === 0 || type === 1
+  const canDeleteNative = ownerOrAdmin || Boolean(collection.manage)
+    || Boolean(permissions.DeleteAnyCollection ?? permissions.deleteAnyCollection)
 
   return {
     ...collection,
     canManage:
       ownerOrAdmin
+      || collection.manageFolders === true
       || Boolean(collection.manage)
       || Boolean(
         permissions.EditAnyCollection
         ?? permissions.editAnyCollection,
       ),
-    canDelete:
-      ownerOrAdmin
-      || Boolean(collection.manage)
-      || Boolean(
-        permissions.DeleteAnyCollection
-        ?? permissions.deleteAnyCollection,
-      ),
+    canDeleteNative,
+    canDelete: canDeleteNative || collection.manageFolders === true,
   }
 }
 
@@ -1914,6 +1913,12 @@ async function deleteCollection(collection) {
     { name: collection.name },
   )
 
+  const scopedDelete = collection.manageFolders === true && !collection.canDeleteNative
+  if (scopedDelete && affectedItems > 0) {
+    alert(t('nc_bitwarden', 'Only empty shared folders can be deleted.'))
+    return
+  }
+
   const message = affectedItems > 0
     ? [
       collectionPrompt,
@@ -1930,7 +1935,8 @@ async function deleteCollection(collection) {
   }
 
   try {
-    await VaultwardenApi.deleteCollection(
+    const remove = scopedDelete ? VaultwardenApi.deleteEmptySharedFolder : VaultwardenApi.deleteCollection
+    await remove(
       collection.organizationId,
       collection.id,
     )
@@ -1970,7 +1976,9 @@ async function deleteCollection(collection) {
     )
 
     alert(
-      exception?.response?.data?.error
+      (scopedDelete && exception?.response?.status === 409
+        ? t('nc_bitwarden', 'Only empty shared folders can be deleted.')
+        : exception?.response?.data?.error)
       || t(
         'nc_bitwarden',
         'The shared folder could not be deleted.',

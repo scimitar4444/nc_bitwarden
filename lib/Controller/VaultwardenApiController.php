@@ -488,7 +488,7 @@ final class VaultwardenApiController extends Controller {
 		string $collectionId,
 	): JSONResponse {
 		return $this->proxy(
-			'POST',
+			'PUT',
 			"/organizations/$organizationId/collections/$collectionId",
 			$this->getJsonBody()
 		);
@@ -500,10 +500,25 @@ final class VaultwardenApiController extends Controller {
 		string $collectionId,
 	): JSONResponse {
 		return $this->proxy(
-			'POST',
+			'PUT',
 			"/organizations/$organizationId/collections/$collectionId",
 			$this->getJsonBody()
 		);
+	}
+
+	#[NoAdminRequired]
+	public function createSharedSubfolder(string $organizationId): JSONResponse {
+		return $this->proxy('POST', "/organizations/$organizationId/warden-folders", $this->getJsonBody());
+	}
+
+	#[NoAdminRequired]
+	public function renameSharedFolders(string $organizationId): JSONResponse {
+		return $this->proxy('PUT', "/organizations/$organizationId/warden-folders/names", $this->getJsonBody());
+	}
+
+	#[NoAdminRequired]
+	public function deleteEmptySharedFolder(string $organizationId, string $collectionId): JSONResponse {
+		return $this->proxy('DELETE', "/organizations/$organizationId/warden-folders/$collectionId");
 	}
 
 	#[NoAdminRequired]

@@ -23,7 +23,7 @@ namespace Psr\Log {
 
 namespace OCP\AppFramework {
 	class Controller {
-		public function __construct(string $appName, \OCP\IRequest $request) {
+		public function __construct(string $appName, protected \OCP\IRequest $request) {
 		}
 	}
 }
@@ -91,6 +91,9 @@ namespace {
 		public function post(string $url, array $options): CollectionTestResponse {
 			return $this->send('POST', $url, $options);
 		}
+		public function put(string $url, array $options): CollectionTestResponse {
+			return $this->send('PUT', $url, $options);
+		}
 		private function send(string $method, string $url, array $options): CollectionTestResponse {
 			$this->requests[] = [$method, $url, $options];
 			if ($this->status >= 400) {
@@ -112,11 +115,20 @@ namespace {
 			unset($this->values[$key]);
 		}
 	}
-	function collectionFixture(): array {
+	function collectionFixture(array $body = []): array {
 		$client = new CollectionTestClient();
 		$session = new CollectionTestSession();
 		$proxy = new VaultwardenProxyService($client, $session, new \OCA\NcBitwarden\Service\UserSettingsService());
-		$controller = new VaultwardenApiController('nc_bitwarden', new class implements \OCP\IRequest {},
+		$request = new class($body) implements \OCP\IRequest {
+			public function __construct(private array $body) {
+			}
+			public function getParams(): array {
+				return $this->body;
+			}
+			public function throwDecodingExceptionIfAny(): void {
+			}
+		};
+		$controller = new VaultwardenApiController('nc_bitwarden', $request,
 			$proxy, new \OCA\NcBitwarden\Service\SsoService(), new class implements \OCP\IConfig {},
 			new class implements \Psr\Log\LoggerInterface {
 				public function error(string $message, array $context): void {
@@ -158,5 +170,26 @@ namespace {
 	[$controller, $client] = collectionFixture();
 	$controller->deleteFolderPost('synthetic-folder');
 	checkCollection($client->requests[0][0] === 'POST' && $client->requests[0][1] === 'https://vault.example.test/api/folders/synthetic-folder/delete', 'Supported personal-folder compatibility endpoint stays unchanged');
-	echo "Collection delete: $passed regression checks passed.\n";
+	foreach (['updateCollectionPost', 'updateCollectionPut'] as $method) {
+		[$controller, $client] = collectionFixture(['name' => 'synthetic-encrypted-name']);
+		$controller->$method('synthetic-org', 'synthetic-collection');
+		checkCollection($client->requests[0][0] === 'PUT', 'Both rename aliases use upstream PUT');
+	}
+	[$controller, $client] = collectionFixture(['organizationId' => 'synthetic-org', 'parentId' => 'parent', 'name' => 'encrypted-child']);
+	$controller->createSharedSubfolder('synthetic-org');
+	checkCollection($client->requests[0][0] === 'POST' && $client->requests[0][1] === 'https://vault.example.test/api/organizations/synthetic-org/warden-folders'
+		&& $client->requests[0][2]['json'] === ['parentId' => 'parent', 'name' => 'encrypted-child'], 'Scoped creation forwards only the child payload using the existing user token');
+	[$controller, $client] = collectionFixture(['renames' => [['id' => 'folder', 'name' => 'encrypted-new-name']]]);
+	$controller->renameSharedFolders('synthetic-org');
+	checkCollection($client->requests[0][0] === 'PUT' && str_ends_with($client->requests[0][1], '/warden-folders/names')
+		&& $client->requests[0][2]['headers']['Authorization'] === 'Bearer synthetic-token', 'Atomic scoped renames use the current user session');
+	$client->status = 403;
+	$response = $controller->renameSharedFolders('synthetic-org');
+	checkCollection($response->status === 403 && count($client->requests) === 2, 'Scoped permission denial has no privileged retry');
+	[$controller, $client] = collectionFixture();
+	$controller->deleteEmptySharedFolder('synthetic-org', 'synthetic-collection');
+	checkCollection($client->requests[0][0] === 'DELETE' && str_ends_with($client->requests[0][1], '/warden-folders/synthetic-collection'), 'Empty-only deletion uses the bounded server operation');
+	$client->status = 409;
+	checkCollection($controller->deleteEmptySharedFolder('synthetic-org', 'synthetic-collection')->status === 409, 'Server nonempty denial is preserved');
+	echo "Collection operations: $passed regression checks passed.\n";
 }
