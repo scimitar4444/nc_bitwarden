@@ -123,7 +123,8 @@ namespace {
 			public function __construct(private array $body) {
 			}
 			public function getParams(): array {
-				return $this->body;
+				// Nextcloud includes its internal route name in getParams().
+				return ['_route' => 'nc_bitwarden.vaultwarden_api.synthetic'] + $this->body;
 			}
 			public function throwDecodingExceptionIfAny(): void {
 			}
@@ -179,10 +180,12 @@ namespace {
 	$controller->createSharedSubfolder('synthetic-org');
 	checkCollection($client->requests[0][0] === 'POST' && $client->requests[0][1] === 'https://vault.example.test/api/organizations/synthetic-org/warden-folders'
 		&& $client->requests[0][2]['json'] === ['parentId' => 'parent', 'name' => 'encrypted-child'], 'Scoped creation forwards only the child payload using the existing user token');
-	[$controller, $client] = collectionFixture(['renames' => [['id' => 'folder', 'name' => 'encrypted-new-name']]]);
+	$renames = [['id' => 'folder', 'name' => 'encrypted-new-name']];
+	[$controller, $client] = collectionFixture(['organizationId' => 'synthetic-org', 'renames' => $renames]);
 	$controller->renameSharedFolders('synthetic-org');
 	checkCollection($client->requests[0][0] === 'PUT' && str_ends_with($client->requests[0][1], '/warden-folders/names')
 		&& $client->requests[0][2]['headers']['Authorization'] === 'Bearer synthetic-token', 'Atomic scoped renames use the current user session');
+	checkCollection($client->requests[0][2]['json'] === ['renames' => $renames], 'Scoped rename strips Nextcloud route metadata and URL parameters before strict provider validation');
 	$client->status = 403;
 	$response = $controller->renameSharedFolders('synthetic-org');
 	checkCollection($response->status === 403 && count($client->requests) === 2, 'Scoped permission denial has no privileged retry');

@@ -16,6 +16,8 @@ All notable changes to Warden are documented in this file.
 
 ### Folder navigation and collection compatibility
 
+- Strip internal Nextcloud route metadata from forwarded request bodies so scoped
+  shared-folder creation and renaming pass strict Vaultwarden payload validation.
 - Prepare opt-in scoped folder creation, atomic name-only renaming and empty-folder deletion for ordinary
   organization members, using explicit per-folder server capabilities. Requires
   the matching PostgreSQL Vaultwarden extension; existing roles and access stay

@@ -584,8 +584,9 @@ final class VaultwardenApiController extends Controller {
 		$params = $this->request->getParams();
 		$this->request->throwDecodingExceptionIfAny();
 
-		// URL-Parameter dürfen nicht an Vaultwarden weitergereicht werden.
+		// Interne Nextcloud-Routenangaben und URL-Parameter sind kein API-Payload.
 		unset(
+			$params['_route'],
 			$params['id'],
 			$params['collectionId'],
 		);
