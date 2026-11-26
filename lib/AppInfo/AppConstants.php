@@ -9,11 +9,11 @@ namespace OCA\NcBitwarden\AppInfo;
  */
 final class AppConstants {
 	public const APP_ID = 'nc_bitwarden';
-	public const WEB_ENTRY = 'nc_bitwarden-web-2.8.0-7b3228576e26';
-	public const NATIVE_ENTRY = 'nc_bitwarden-native-2.8.0-7b3228576e26';
-	public const SETTINGS_ENTRY = 'nc_bitwarden-settings-2.8.0-7b3228576e26';
-	public const ADMIN_ENTRY = 'nc_bitwarden-admin-settings-2.8.0-7b3228576e26';
-	public const NATIVE_UPDATE_ENTRY = 'nc_bitwarden-native-update-2.8.0-7b3228576e26';
+	public const WEB_ENTRY = 'nc_bitwarden-web-2.8.0-a0da5672d398';
+	public const NATIVE_ENTRY = 'nc_bitwarden-native-2.8.0-a0da5672d398';
+	public const SETTINGS_ENTRY = 'nc_bitwarden-settings-2.8.0-a0da5672d398';
+	public const ADMIN_ENTRY = 'nc_bitwarden-admin-settings-2.8.0-a0da5672d398';
+	public const NATIVE_UPDATE_ENTRY = 'nc_bitwarden-native-update-2.8.0-a0da5672d398';
 
 	private function __construct() {
 	}
