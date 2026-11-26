@@ -17,7 +17,9 @@ export async function encryptOrganizationKeyForMember(organizationKey, member) {
 
 export class OrganizationEnrollmentAgent {
   constructor({ api, context, onState = () => {}, onEnrolled = async () => {},
-    encrypt = encryptOrganizationKeyForMember, schedule = setTimeout, cancel = clearTimeout }) {
+    encrypt = encryptOrganizationKeyForMember,
+    // Native browser timers require their Window receiver, not this agent.
+    schedule = (callback, delay) => setTimeout(callback, delay), cancel = timer => clearTimeout(timer) }) {
     Object.assign(this, { api, context, onState, onEnrolled, encrypt, schedule, cancel })
     this.generation = 0
     this.timer = null

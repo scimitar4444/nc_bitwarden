@@ -6,6 +6,8 @@ All notable changes to Warden are documented in this file.
 
 ### Automatic organization enrollment (opt-in)
 
+- Preserve the browser timer receiver when scheduling/cancelling enrollment polls,
+  so queue checks continue after the first successful request.
 - Enroll eligible, initialized SSO users through a fresh central application-access
   decision and the existing group assignments, without creating accounts or
   changing collection grants or organization roles.

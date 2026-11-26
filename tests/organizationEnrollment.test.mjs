@@ -92,3 +92,37 @@ test('owner client encrypts a real organization key that only the target private
   assert.deepEqual(new Uint8Array(symmetricKeyToBuffer(recovered.org)), new Uint8Array(symmetricKeyToBuffer(organizationKey)))
   await assert.rejects(encryptOrganizationKeyForMember(organizationKey, { publicKey, publicKeyFingerprint: '0'.repeat(64) }), /PUBLIC_KEY_CHANGED/)
 })
+
+test('browser timer adapters preserve the Window receiver when scheduling and stopping polls', async () => {
+  const originalSchedule = globalThis.setTimeout
+  const originalCancel = globalThis.clearTimeout
+  const scheduled = []; const cancelled = []
+  const requireWindowReceiver = receiver => {
+    // Model WebIDL timers: calling a native timer as an agent method is invalid.
+    assert.ok(receiver === undefined || receiver === globalThis, 'Illegal invocation: timer receiver must be Window')
+  }
+  globalThis.setTimeout = function (callback, delay) {
+    requireWindowReceiver(this)
+    scheduled.push({ callback, delay })
+    return scheduled.length
+  }
+  globalThis.clearTimeout = function (timer) {
+    requireWindowReceiver(this)
+    cancelled.push(timer)
+  }
+  try {
+    const f = fixture()
+    f.api.getOrganizationEnrollmentQueue = async () => ({ organizationId: 'org', members: [] })
+    const agent = new OrganizationEnrollmentAgent({ api: f.api, context: () => f.state })
+    agent.active = true
+    await agent.tick()
+    assert.equal(scheduled.length, 1)
+    assert.equal(scheduled[0].delay, 60_000)
+    agent.stop()
+    assert.deepEqual(cancelled, [1])
+    assert.equal(agent.timer, null)
+  } finally {
+    globalThis.setTimeout = originalSchedule
+    globalThis.clearTimeout = originalCancel
+  }
+})
