@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix="warden-release-") as temporary:
     package.mkdir()
     tracked = subprocess.check_output([
         "git", "ls-files", "-z", "--", "appinfo", "lib", "templates", "l10n", "img",
-        "LICENSE", "README.md", "CHANGELOG.md", "composer.json", "docs/zentral-totp-qr.md",
+        "LICENSE", "README.md", "CHANGELOG.md", "composer.json", "docs/zentral-totp-qr.md", "docs/organization-enrollment.md",
     ], cwd=ROOT).decode().split("\0")
     for name in filter(None, tracked):
         source = ROOT / name

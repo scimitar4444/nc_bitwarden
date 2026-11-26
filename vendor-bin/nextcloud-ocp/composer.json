@@ -9,6 +9,7 @@
     }
   },
   "require-dev": {
-    "nextcloud/ocp": "dev-stable34"
+    "nextcloud/ocp": "dev-stable34",
+    "symfony/process": "^6.4"
   }
 }

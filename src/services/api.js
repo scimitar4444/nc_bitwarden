@@ -315,6 +315,28 @@ export const VaultwardenApi = {
     ).data
   },
 
+  async ensureOrganizationEnrollment() {
+    return (await axios.post(base('/api/organization-enrollment'))).data
+  },
+  async getOwnTwoFactorParameters() {
+    return (await axios.get(base('/api/security/two-factor/parameters'))).data
+  },
+  async beginAuthenticatorSetup(masterPasswordHash, accountId) {
+    return (await axios.post(base('/api/security/two-factor/authenticator'), { masterPasswordHash, accountId })).data
+  },
+  async activateAuthenticator(data) {
+    return (await axios.post(base('/api/security/two-factor/authenticator/activate'), data)).data
+  },
+  async getTwoFactorRecoveryCode(masterPasswordHash, accountId) {
+    return (await axios.post(base('/api/security/two-factor/recovery'), { masterPasswordHash, accountId })).data
+  },
+  async getOrganizationEnrollmentQueue() {
+    return (await axios.get(base('/api/organization-enrollment/pending'))).data
+  },
+  async confirmOrganizationEnrollment(confirmations) {
+    return (await axios.post(base('/api/organization-enrollment/confirm'), { confirmations })).data
+  },
+
   async getFolders() { return (await axios.get(base('/api/folders'))).data },
   async createFolder(data) { return (await axios.post(base('/api/folders'), data)).data },
   async updateFolder(id, data) { return (await axios.post(base(`/api/folders/${id}`), data)).data },

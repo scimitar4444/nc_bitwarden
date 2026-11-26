@@ -29,6 +29,17 @@ final class VaultwardenProxyService {
 	) {
 	}
 
+	public function organizationEnrollment(
+		string $userId,
+		OrganizationEnrollmentClient $client,
+		string $operation,
+		array $confirmations = [],
+	): array {
+		$this->ensureValidToken($userId);
+		$urls = $this->settingsService->getApiUrls($userId);
+		return $client->execute($operation, (string)$this->session->get(self::SESSION_TOKEN_KEY), $urls['api'], $confirmations);
+	}
+
 	private function clientHeaders(array $headers = []): array {
 		return array_merge(
 			[
@@ -43,7 +54,28 @@ final class VaultwardenProxyService {
 	 */
 	public function prelogin(string $userId, string $email): array {
 		$this->assertClassicLoginAllowed($userId);
+		return $this->preloginForEmail($userId, $email);
+	}
 
+	public function ownTwoFactorParameters(string $userId): array {
+		$profile = $this->apiRequest($userId, 'GET', '/accounts/profile');
+		$email = (string)($profile['email'] ?? $profile['Email'] ?? '');
+		$id = (string)($profile['id'] ?? $profile['Id'] ?? '');
+		if ($id === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+			throw new \RuntimeException('Authenticated account could not be verified.', 502);
+		}
+		return ['accountId' => $id, 'email' => $email, 'kdf' => $this->preloginForEmail($userId, $email)];
+	}
+
+	public function assertSecuritySetupAccount(string $userId, string $expected): void {
+		$profile = $this->apiRequest($userId, 'GET', '/accounts/profile');
+		$id = (string)($profile['id'] ?? $profile['Id'] ?? '');
+		if ($expected === '' || $id === '' || !hash_equals($id, $expected)) {
+			throw new \RuntimeException('The authenticated account has changed.', 409);
+		}
+	}
+
+	private function preloginForEmail(string $userId, string $email): array {
 		$email = trim($email);
 
 		if (

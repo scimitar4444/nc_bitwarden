@@ -178,6 +178,102 @@ final class VaultwardenApiController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	public function ownTwoFactorParameters(): JSONResponse {
+		try {
+			$response = new JSONResponse($this->proxyService->ownTwoFactorParameters($this->userId));
+		} catch (\Exception $exception) {
+			$status = (int)$exception->getCode() === 401 ? 401 : 502;
+			/** @psalm-suppress InvalidArgument */
+			$response = new JSONResponse(['error' => 'Account security setup is unavailable.'], $status);
+		}
+		$response->addHeader('Cache-Control', 'no-store');
+		return $response;
+	}
+
+	#[NoAdminRequired]
+	#[BruteForceProtection(action: 'bw_two_factor_setup')]
+	public function beginAuthenticatorSetup(): JSONResponse {
+		$this->request->throwDecodingExceptionIfAny();
+		if (($denied = $this->securitySetupAccountGuard()) !== null) {
+			return $denied;
+		}
+		$hash = $this->request->getParam('masterPasswordHash', '');
+		if (!is_string($hash) || strlen($hash) > 512 || $hash === '') {
+			$response = new JSONResponse(['error' => 'Invalid security setup request.'], 400);
+		} else {
+			$response = $this->proxy('POST', '/two-factor/get-authenticator', ['masterPasswordHash' => $hash]);
+		}
+		if (in_array($response->getStatus(), [400, 403, 422], true)) {
+			$response->throttle();
+		}
+		$response->addHeader('Cache-Control', 'no-store');
+		return $response;
+	}
+
+	#[NoAdminRequired]
+	#[BruteForceProtection(action: 'bw_two_factor_setup')]
+	public function activateAuthenticator(): JSONResponse {
+		$this->request->throwDecodingExceptionIfAny();
+		if (($denied = $this->securitySetupAccountGuard()) !== null) {
+			return $denied;
+		}
+		$key = $this->request->getParam('key', '');
+		$token = $this->request->getParam('token', '');
+		$verification = $this->request->getParam('userVerificationToken', '');
+		if (!is_string($key) || !preg_match('/^[A-Z2-7]{32}$/D', $key)
+			|| !is_string($token) || !preg_match('/^[0-9]{6}$/D', $token)
+			|| !is_string($verification) || $verification === '' || strlen($verification) > 8192) {
+			$response = new JSONResponse(['error' => 'Invalid security setup request.'], 400);
+		} else {
+			$response = $this->proxy('POST', '/two-factor/authenticator', [
+				'key' => $key, 'token' => $token, 'userVerificationToken' => $verification,
+			]);
+		}
+		if (in_array($response->getStatus(), [400, 403, 422], true)) {
+			$response->throttle();
+		}
+		$response->addHeader('Cache-Control', 'no-store');
+		return $response;
+	}
+
+	#[NoAdminRequired]
+	#[BruteForceProtection(action: 'bw_two_factor_setup')]
+	public function authenticatorRecovery(): JSONResponse {
+		$this->request->throwDecodingExceptionIfAny();
+		if (($denied = $this->securitySetupAccountGuard()) !== null) {
+			return $denied;
+		}
+		$hash = $this->request->getParam('masterPasswordHash', '');
+		if (!is_string($hash) || strlen($hash) > 512 || $hash === '') {
+			$response = new JSONResponse(['error' => 'Invalid security setup request.'], 400);
+		} else {
+			$response = $this->proxy('POST', '/two-factor/get-recover', ['masterPasswordHash' => $hash]);
+		}
+		if (in_array($response->getStatus(), [400, 403, 422], true)) {
+			$response->throttle();
+		}
+		$response->addHeader('Cache-Control', 'no-store');
+		return $response;
+	}
+
+	private function securitySetupAccountGuard(): ?JSONResponse {
+		$id = $this->request->getParam('accountId', '');
+		try {
+			if (!is_string($id) || $id === '' || strlen($id) > 128) {
+				throw new \RuntimeException('Invalid account context.', 400);
+			}
+			$this->proxyService->assertSecuritySetupAccount($this->userId, $id);
+			return null;
+		} catch (\Exception $exception) {
+			$status = in_array($exception->getCode(), [400, 401, 409], true) ? $exception->getCode() : 502;
+			/** @psalm-suppress InvalidArgument */
+			$response = new JSONResponse(['error' => 'Reopen security setup for the current account.'], $status);
+			$response->addHeader('Cache-Control', 'no-store');
+			return $response;
+		}
+	}
+
+	#[NoAdminRequired]
 	public function getCiphers(): JSONResponse {
 		return $this->proxy('GET', '/ciphers');
 	}

@@ -7,7 +7,7 @@
     "build": "vite build",
     "build:release": "python3 scripts/package-release.py",
     "lint": "eslint src",
-    "test": "node --test tests/*.test.mjs && php tests/vaultwarden-collection-delete.test.php && php tests/sso-account-state.test.php && php tests/sso-service-onboarding.test.php && php tests/zentral-context.test.php && php tests/zentral-sso-lifecycle.test.php && php tests/zentral-sso-relay.test.php && php tests/zentral-native-client.test.php",
+    "test": "node --test tests/*.test.mjs && php tests/vaultwarden-collection-delete.test.php && php tests/organization-enrollment.test.php && php tests/sso-account-state.test.php && php tests/sso-service-onboarding.test.php && php tests/zentral-context.test.php && php tests/zentral-sso-lifecycle.test.php && php tests/zentral-sso-relay.test.php && php tests/zentral-native-client.test.php",
     "l10n:build": "php scripts/build-l10n.php",
     "l10n:check": "php scripts/build-l10n.php --check && node --check l10n/de.js && php -l l10n/de.php && npm run l10n:audit",
     "prebuild": "npm run l10n:build",
@@ -28,6 +28,7 @@
     "@vueuse/core": "^14.3.0",
     "eslint": "10.8.0",
     "eslint-plugin-vue": "10.10.0",
+    "qrcode": "1.5.4",
     "vite": "^7.1.10",
     "vue": "^3.5.0",
     "vue-material-design-icons": "^5.3.0"

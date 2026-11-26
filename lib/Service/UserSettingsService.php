@@ -524,6 +524,14 @@ final class UserSettingsService {
 				=> $adminSettings['tab_unlock_default'],
 			'organization_notice'
 				=> $this->getOrganizationNoticeSettings(),
+			'organization_enrollment' => [
+				'enabled' => $effectiveSso && $this->config->getAppValue(
+					$this->appName, 'organization_enrollment_enabled', 'no',
+				) === 'yes',
+				'organization_id' => $this->config->getAppValue(
+					$this->appName, 'organization_enrollment_organization_id', '',
+				),
+			],
 			'master_password_policy'
 				=> $this->getNewSsoPasswordPolicy(),
 			'preferences'

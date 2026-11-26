@@ -125,3 +125,16 @@ jobs:
 
       - name: Run Psalm
         run: composer psalm
+
+  enrollment-policy:
+    name: Organization enrollment policy and broker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify identity, access, native prerequisites and confirmation guards
+        working-directory: scripts/organization-enrollment
+        run: python3 -m unittest -v test_enrollment_policy.py test_enrollment_broker.py test_application_access.py

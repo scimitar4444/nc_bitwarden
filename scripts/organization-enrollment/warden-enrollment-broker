@@ -1,0 +1,38 @@
+#!/usr/bin/python3
+"""Fixed SSH command, JSON stdin/stdout only. Never logs credentials or keys."""
+from pathlib import Path
+import fcntl
+import json
+import os
+import sys
+
+sys.path.insert(0, '/usr/local/lib/warden-organization-enrollment')
+from enrollment_broker import Broker, EnrollmentError
+from enrollment_runtime import Directory, Native, Origins, load_sync
+
+
+def main():
+    os.umask(0o077)
+    if os.environ.get('SSH_ORIGINAL_COMMAND', '') not in ['', 'warden-enrollment-v1']:
+        raise EnrollmentError('INVALID_COMMAND', 400)
+    raw = sys.stdin.buffer.read(32769)
+    if len(raw) > 32768: raise EnrollmentError('INVALID_REQUEST', 400)
+    request = json.loads(raw)
+    policy = json.loads(Path('/etc/vaultwarden/organization-enrollment.json').read_text())
+    if policy.get('enabled') is not True:
+        return {'enabled': False, 'state': 'disabled'}
+    lock = open('/run/lock/warden-organization-enrollment.lock', 'a')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: raise EnrollmentError('ENROLLMENT_BUSY', 503) from None
+    sync = load_sync()
+    broker = Broker(policy, Native(sync, policy), Directory(sync, policy),
+                    Origins('/var/lib/vaultwarden-group-sync/enrollment-origins-v1.json'))
+    return broker.handle(request)
+
+
+if __name__ == '__main__':
+    try: response = main()
+    except EnrollmentError as e: response = {'error': e.code, 'status': e.status}
+    except (ValueError, KeyError, TypeError): response = {'error': 'INVALID_REQUEST', 'status': 400}
+    except Exception: response = {'error': 'ENROLLMENT_UNAVAILABLE', 'status': 503}
+    print(json.dumps(response, separators=(',', ':')))

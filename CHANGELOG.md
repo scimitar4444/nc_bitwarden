@@ -4,6 +4,21 @@ All notable changes to Warden are documented in this file.
 
 ## 2.8.0 - Unreleased
 
+### Automatic organization enrollment (opt-in)
+
+- Enroll eligible, initialized SSO users through a fresh central application-access
+  decision and the existing group assignments, without creating accounts or
+  changing collection grants or organization roles.
+- Confirm pending ordinary members from an unlocked owner/admin client. Encrypt
+  the organization key for each verified recipient in the browser; no organization
+  key, owner credential or persistent confirmation bot is stored by the server.
+- Keep native two-factor organization policy authoritative. Offer authenticated
+  authenticator setup and recovery-code retrieval directly in Warden, using the
+  current account's KDF and locally derived master-password verifier.
+- Recheck identity, public key, application access and native prerequisites before
+  key release. Preserve existing/revoked memberships and fail closed on uncertainty.
+- Keep the protected facility role-folder consumer disabled and independent.
+
 ### Per-item encryption compatibility
 
 - Unwrap optional Bitwarden cipher keys before decrypting names, login fields,

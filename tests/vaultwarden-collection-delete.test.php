@@ -23,17 +23,31 @@ namespace Psr\Log {
 
 namespace OCP\AppFramework {
 	class Controller {
-		public function __construct(string $appName, protected \OCP\IRequest $request) {
+		public function __construct(
+			string $appName,
+			protected \OCP\IRequest $request,
+		) {
 		}
 	}
 }
 
 namespace OCP\AppFramework\Http {
 	final class JSONResponse {
+		public array $headers = [];
+		public bool $throttled = false;
 		public function __construct(
 			public array $data = [],
 			public int $status = 200,
 		) {
+		}
+		public function getStatus(): int {
+			return $this->status;
+		}
+		public function addHeader(string $key, string $value): void {
+			$this->headers[$key] = $value;
+		}
+		public function throttle(): void {
+			$this->throttled = true;
 		}
 	}
 }
@@ -42,6 +56,9 @@ namespace OCA\NcBitwarden\Service {
 	final class SsoService {
 	}
 	final class UserSettingsService {
+		public function getSettings(string $userId): array {
+			return ['classic_login_allowed' => false];
+		}
 		public function getApiUrls(string $userId): array {
 			return ['identity' => 'https://vault.example.test/identity', 'api' => 'https://vault.example.test/api'];
 		}
@@ -82,6 +99,7 @@ namespace {
 		public array $requests = [];
 		public int $status = 200;
 		public string $errorBody = '';
+		public array $successBodies = [];
 		public function newClient(): self {
 			return $this;
 		}
@@ -94,12 +112,15 @@ namespace {
 		public function put(string $url, array $options): CollectionTestResponse {
 			return $this->send('PUT', $url, $options);
 		}
+		public function get(string $url, array $options): CollectionTestResponse {
+			return $this->send('GET', $url, $options);
+		}
 		private function send(string $method, string $url, array $options): CollectionTestResponse {
 			$this->requests[] = [$method, $url, $options];
 			if ($this->status >= 400) {
 				throw new CollectionTestException(new CollectionTestResponse($this->status, $this->errorBody));
 			}
-			return new CollectionTestResponse();
+			return new CollectionTestResponse(200, $this->successBodies[$url] ?? '');
 		}
 	}
 	final class CollectionTestSession implements \OCP\ISession {
@@ -120,13 +141,18 @@ namespace {
 		$session = new CollectionTestSession();
 		$proxy = new VaultwardenProxyService($client, $session, new \OCA\NcBitwarden\Service\UserSettingsService());
 		$request = new class($body) implements \OCP\IRequest {
-			public function __construct(private array $body) {
+			public function __construct(
+				private array $body,
+			) {
 			}
 			public function getParams(): array {
 				// Nextcloud includes its internal route name in getParams().
 				return ['_route' => 'nc_bitwarden.vaultwarden_api.synthetic'] + $this->body;
 			}
 			public function throwDecodingExceptionIfAny(): void {
+			}
+			public function getParam(string $key, mixed $default): mixed {
+				return $this->body[$key] ?? $default;
 			}
 		};
 		$controller = new VaultwardenApiController('nc_bitwarden', $request,
@@ -194,5 +220,33 @@ namespace {
 	checkCollection($client->requests[0][0] === 'DELETE' && str_ends_with($client->requests[0][1], '/warden-folders/synthetic-collection'), 'Empty-only deletion uses the bounded server operation');
 	$client->status = 409;
 	checkCollection($controller->deleteEmptySharedFolder('synthetic-org', 'synthetic-collection')->status === 409, 'Server nonempty denial is preserved');
+	[$controller, $client] = collectionFixture(['email' => 'other@example.invalid']);
+	$client->successBodies = [
+		'https://vault.example.test/api/accounts/profile' => '{"id":"own-account","email":"own@example.invalid"}',
+		'https://vault.example.test/identity/accounts/prelogin' => '{"kdf":0,"kdfIterations":600000}',
+	];
+	$response = $controller->ownTwoFactorParameters();
+	checkCollection($response->data['accountId'] === 'own-account' && $response->data['email'] === 'own@example.invalid'
+		&& $client->requests[1][2]['json'] === ['email' => 'own@example.invalid'], 'Authenticated security parameters use only the actual bearer account email');
+	checkCollection($client->requests[0][2]['headers']['Authorization'] === 'Bearer synthetic-token'
+		&& $response->headers['Cache-Control'] === 'no-store', 'Own-account security parameters require the existing session and are not cacheable');
+	[$controller, $client] = collectionFixture(['accountId' => 'other-account', 'masterPasswordHash' => 'synthetic-hash']);
+	$client->successBodies['https://vault.example.test/api/accounts/profile'] = '{"id":"own-account"}';
+	checkCollection($controller->beginAuthenticatorSetup()->status === 409 && count($client->requests) === 1
+		&& $client->requests[0][0] === 'GET', 'Changed account context never forwards a password verifier');
+	[$controller, $client] = collectionFixture(['accountId' => 'own-account', 'masterPasswordHash' => 'synthetic-hash', '_route' => 'internal', 'email' => 'other@example.invalid']);
+	$client->successBodies['https://vault.example.test/api/accounts/profile'] = '{"id":"own-account"}';
+	$controller->beginAuthenticatorSetup();
+	checkCollection($client->requests[1][1] === 'https://vault.example.test/api/two-factor/get-authenticator'
+		&& $client->requests[1][2]['json'] === ['masterPasswordHash' => 'synthetic-hash'], 'Authenticator setup forwards only the verifier for the authenticated account');
+	[$controller, $client] = collectionFixture(['accountId' => 'own-account', 'key' => 'invalid', 'token' => '123456', 'userVerificationToken' => 'synthetic-verification']);
+	$client->successBodies['https://vault.example.test/api/accounts/profile'] = '{"id":"own-account"}';
+	$response = $controller->activateAuthenticator();
+	checkCollection($response->status === 400 && $response->throttled && count($client->requests) === 1, 'Malformed authenticator activation is throttled before credential forwarding');
+	[$controller, $client] = collectionFixture(['accountId' => 'own-account', 'masterPasswordHash' => 'synthetic-hash']);
+	$client->successBodies['https://vault.example.test/api/accounts/profile'] = '{"id":"own-account"}';
+	$controller->authenticatorRecovery();
+	checkCollection($client->requests[1][1] === 'https://vault.example.test/api/two-factor/get-recover'
+		&& $client->requests[1][2]['json'] === ['masterPasswordHash' => 'synthetic-hash'], 'Recovery-code retrieval remains a native authenticated protected action');
 	echo "Collection operations: $passed regression checks passed.\n";
 }

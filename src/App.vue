@@ -103,6 +103,13 @@
             <div>
               <strong>{{ organizationNoticeTitle }}</strong>
               <p>{{ organizationNoticeMessage }}</p>
+              <NcButton
+                v-if="enrollmentState === 'security_setup_required'"
+                variant="primary"
+                @click="showOrganizationTwoFactorSetup = true"
+              >
+                {{ t('nc_bitwarden', 'Set up two-step login') }}
+              </NcButton>
             </div>
 
             <div
@@ -429,6 +436,14 @@
       @saved="onPreferencesSaved"
       @password-changed="onMasterPasswordChanged"
     >
+      <template #twoFactor>
+        <NcButton
+          v-if="enrollmentSettings.enabled && !sessionExpired"
+          @click="showOrganizationTwoFactorSetup = true"
+        >
+          {{ t('nc_bitwarden', 'Two-step login and recovery code') }}
+        </NcButton>
+      </template>
       <template #deviceLink>
         <ZentralDeviceLink
           v-if="zentralClient?.available && !sessionExpired"
@@ -438,6 +453,13 @@
         />
       </template>
     </WardenSettingsDialog>
+
+    <OrganizationTwoFactorSetup
+      v-if="showOrganizationTwoFactorSetup && isLoggedIn && !sessionExpired"
+      :account-id="vaultProfile.Id"
+      @close="showOrganizationTwoFactorSetup = false"
+      @activated="enrollmentState = 'idle'"
+    />
 
     <BulkActionDialog
       v-if="bulkActionMode"
@@ -532,6 +554,8 @@ import WardenSettingsDialog from './components/WardenSettingsDialog.vue'
 import BulkActionDialog from './components/BulkActionDialog.vue'
 import ChromeImportDialog from './components/ChromeImportDialog.vue'
 import { VaultwardenApi } from './services/api.js'
+import { OrganizationEnrollmentAgent } from './services/organizationEnrollment.js'
+import OrganizationTwoFactorSetup from './components/OrganizationTwoFactorSetup.vue'
 import {
   DEFAULT_USER_PREFERENCES,
   normalizeUserPreferences,
@@ -758,6 +782,30 @@ watch(isAdvancedMode, advancedMode => {
 
 const organizationNoticeLoaded = ref(false)
 let organizationNoticeLoadingPromise = null
+const enrollmentSettings = ref({ enabled: false, organization_id: '' })
+const enrollmentState = ref('idle')
+const showOrganizationTwoFactorSetup = ref(false)
+const enrollmentAgent = new OrganizationEnrollmentAgent({
+  api: VaultwardenApi,
+  context: () => ({
+    enabled: enrollmentSettings.value.enabled === true,
+    organizationId: enrollmentSettings.value.organization_id,
+    unlocked: isLoggedIn.value && Boolean(userKey.value) && !sessionExpired.value,
+    loading: loading.value,
+    userId: vaultProfile.value.Id,
+    revision: vaultRevision.value,
+    organizations: organizations.value,
+    organizationKeys: organizationKeys.value,
+  }),
+  onState: state => { enrollmentState.value = state },
+  onEnrolled: () => loadVault(),
+})
+watch([isLoggedIn, loading, userKey, sessionExpired, () => enrollmentSettings.value.enabled,
+  () => vaultProfile.value.Id, vaultRevision, showOrganizationTwoFactorSetup], () => {
+  if (isLoggedIn.value && !loading.value && userKey.value && !sessionExpired.value
+    && enrollmentSettings.value.enabled && !showOrganizationTwoFactorSetup.value) enrollmentAgent.start()
+  else enrollmentAgent.stop()
+}, { flush: 'post' })
 
 const organizationNotice = ref({
   enabled: false,
@@ -771,17 +819,27 @@ const organizationNotice = ref({
 const showOrganizationNotice = computed(() => (
   isLoggedIn.value
   && !loading.value
-  && organizationNotice.value.enabled
+  && (organizationNotice.value.enabled || ['pending_confirmation', 'security_setup_required', 'temporarily_unavailable'].includes(enrollmentState.value))
   && organizations.value.length === 0
 ))
 
 const organizationNoticeTitle = computed(() => (
-  organizationNotice.value.title
+  enrollmentState.value === 'pending_confirmation'
+    ? t('nc_bitwarden', 'Joining the organization')
+    : enrollmentState.value === 'security_setup_required'
+      ? t('nc_bitwarden', 'Additional two-step login required')
+      : organizationNotice.value.title
   || t('nc_bitwarden', 'Not assigned to an organization yet')
 ))
 
 const organizationNoticeMessage = computed(() => (
-  organizationNotice.value.message
+  enrollmentState.value === 'pending_confirmation'
+    ? t('nc_bitwarden', 'Your account is waiting for automatic confirmation by an unlocked administrator vault.')
+    : enrollmentState.value === 'security_setup_required'
+      ? t('nc_bitwarden', 'Your organization requires two-step login in Vaultwarden before you can join. Set it up here to continue automatically.')
+      : enrollmentState.value === 'temporarily_unavailable'
+        ? t('nc_bitwarden', 'Organization enrollment is temporarily unavailable and will be retried automatically.')
+        : organizationNotice.value.message
   || t(
     'nc_bitwarden',
     'Your personal vault is ready. Contact support so your account can be assigned to the correct organization.',
@@ -816,6 +874,7 @@ async function loadOrganizationNoticeSettings() {
         ...organizationNotice.value,
         ...(settings.organization_notice ?? {}),
       }
+      enrollmentSettings.value = settings.organization_enrollment ?? { enabled: false, organization_id: '' }
 
       userPreferences.value = normalizeUserPreferences(
         settings.preferences,
@@ -1379,6 +1438,9 @@ async function loadVault(initialSync = null) {
 }
 
 function resetVaultState() {
+  enrollmentAgent.stop()
+  enrollmentState.value = 'idle'
+  showOrganizationTwoFactorSetup.value = false
   phoneCategoryOpen.value = false
   if (nativeKeyInMemory.value) eraseZentralKey(userKey.value)
   zentralClient?.invalidate()
@@ -1489,6 +1551,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  enrollmentAgent.stop()
   phoneNavigation.dispose()
   lockZentralVault()
   window.removeEventListener(ZENTRAL_LOCK_EVENT, lockZentralVault)
